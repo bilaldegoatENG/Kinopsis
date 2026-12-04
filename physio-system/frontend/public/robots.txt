@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /$
+Allow: /login
+Disallow: /dashboard
+Disallow: /patients
+Disallow: /therapist/
+Disallow: /admin/
+Disallow: /session/
+Disallow: /reports/
+Disallow: /my-reports/

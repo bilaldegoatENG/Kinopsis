@@ -1,0 +1,45 @@
+package com.physio.assistant.controller;
+
+import com.physio.assistant.dto.AuthDtos.*;
+import com.physio.assistant.exception.ApiException;
+import com.physio.assistant.service.AuthService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    /**
+     * Self-registration is closed: every account (patient, physiotherapist, admin) is created
+     * by an administrator through /api/admin/users. The route stays so old app builds get a
+     * clear answer instead of a generic error.
+     */
+    @PostMapping("/register")
+    public void register() {
+        throw ApiException.forbidden("Accounts are created by your clinic's administrator. Ask them to set one up for you.");
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return authService.refresh(request);
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@Valid @RequestBody RefreshRequest request) {
+        authService.logout(request);
+    }
+}
