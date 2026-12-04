@@ -6,7 +6,7 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "--prefix",
-        "physio-system/frontend",
+        "Kinopsis/frontend",
         "run",
         "dev"
       ],
@@ -14,7 +14,7 @@
     },
     {
       "name": "backend",
-      "runtimeExecutable": "C:/Users/HP/Desktop/physio-system/physio-system/.claude/run-backend.cmd",
+      "runtimeExecutable": "C:/Users/HP/Desktop/Kinopsis/Kinopsis/.claude/run-backend.cmd",
       "runtimeArgs": [],
       "port": 8080,
       "autoPort": false
@@ -24,7 +24,7 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "--prefix",
-        "physio-system/frontend",
+        "Kinopsis/frontend",
         "run",
         "preview",
         "--",
