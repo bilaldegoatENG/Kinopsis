@@ -35,6 +35,16 @@ video never leaves the patient's device (only derived metrics are stored).
 
 ## 2. Backend on Render
 
+### Replacing the currently deployed source repository
+
+The GitHub repository is `raghid-elmiari/Kinopsis`, and the application is nested inside its `Kinopsis/` directory. To keep the existing production URL and Supabase database, update the existing Render service's connected repository to `raghid-elmiari/Kinopsis`, branch `main`, and root directory `Kinopsis/backend`. Keep its current `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, and other production environment values; do not create a new database or rotate the JWT secret as part of the source switch. The Dockerfile path is `./Dockerfile` relative to that root directory.
+
+If managing Render through a Blueprint instead, select the custom Blueprint path `Kinopsis/render.yaml`. Review Render's proposed changes before applying them so it updates the existing API service rather than provisioning a second production database or API service.
+
+In `CORS_ALLOWED_ORIGINS`, retain the current Vercel production domain and add `http://localhost:4173,http://127.0.0.1:4173` for the local UNO Q kiosk.
+
+Vercel's existing frontend project should use the same repository and `main` branch with Root Directory `Kinopsis/frontend`. Keep its current production domain and set `VITE_API_BASE_URL` to the existing Render URL ending in `/api`. Do not deploy the repository-root `frontend-backup-2026-12-04/` snapshot.
+
 1. Push the project to GitHub. In Render: **New → Blueprint** and select the repo
    (`render.yaml`), or **New → Web Service → Docker** with root directory `backend`.
 2. Environment variables:
@@ -53,7 +63,7 @@ video never leaves the patient's device (only derived metrics are stored).
 
 ## 3. Frontend on Vercel
 
-1. Vercel → **Add New → Project** → import the repo, **Root Directory `frontend`**.
+1. Vercel → **Add New → Project** → import the repo, **Root Directory `Kinopsis/frontend`**. For the existing production project, change its Git repository and root directory instead of creating a second project, so the current domain is retained.
    `frontend/vercel.json` sets the build (`npm run build`), output (`dist`), SPA routing and
    security headers.
 2. Environment variable: `VITE_API_BASE_URL=https://<backend>/api`.

@@ -80,6 +80,15 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest req) {
+        return login(req, false);
+    }
+
+    @Transactional
+    public AuthResponse kioskLogin(LoginRequest req) {
+        return login(req, true);
+    }
+
+    private AuthResponse login(LoginRequest req, boolean patientOnly) {
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(req.email()))
                 .orElseThrow(() -> ApiException.unauthorized("Invalid email or password"));
         if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
@@ -87,6 +96,9 @@ public class AuthService {
         }
         if (user.getStatus() != User.Status.ACTIVE) {
             throw ApiException.forbidden("This account has been disabled");
+        }
+        if (patientOnly && user.getRole() != User.Role.PATIENT) {
+            throw ApiException.forbidden("The kiosk is for patient accounts. Staff should sign in on the website.");
         }
         return issueTokens(user);
     }

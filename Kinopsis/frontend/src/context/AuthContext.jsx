@@ -65,9 +65,11 @@ export function AuthProvider({ children }) {
   );
 
   const login = useCallback(
-    async (email, password, remember = true) => {
+    async (email, password, remember = true, kioskMode = false) => {
       try {
-        const data = await authApi.login(email.trim(), password);
+        const data = kioskMode
+          ? await authApi.kioskLogin(email.trim(), password)
+          : await authApi.login(email.trim(), password);
         applyAuth(data);
         // Remember who signs in on this device (never the password).
         if (remember) saveAccount(data.user || { email: email.trim() });

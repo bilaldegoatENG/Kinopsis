@@ -1,0 +1,18 @@
+[Unit]
+Description=Kinopsis local kiosk web server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=arduino
+WorkingDirectory=/home/arduino
+Environment=KINOPSIS_WEB_ROOT=/home/arduino/physio-web
+Environment=KINOPSIS_WEB_HOST=127.0.0.1
+Environment=KINOPSIS_WEB_PORT=4173
+ExecStart=/usr/bin/python3 /home/arduino/serve.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

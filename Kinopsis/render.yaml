@@ -4,7 +4,7 @@ services:
   - type: web
     name: physio-backend
     runtime: docker
-    rootDir: backend
+    rootDir: Kinopsis/backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     envVars:
@@ -22,7 +22,7 @@ services:
         sync: false
       - key: JWT_SECRET         # openssl rand -base64 48
         generateValue: true
-      - key: CORS_ALLOWED_ORIGINS   # your Vercel URL(s), comma-separated
+      - key: CORS_ALLOWED_ORIGINS   # Vercel URL(s), plus http://localhost:4173,http://127.0.0.1:4173 for the UNO Q kiosk
         sync: false
       - key: SEED_DEMO_DATA
         value: "false"
