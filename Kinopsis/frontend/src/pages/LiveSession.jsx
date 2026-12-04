@@ -38,6 +38,15 @@ async function loadExercise(id, assignmentId) {
         assignment = null;
       }
     }
+  } else {
+    // Links without ?assignment= (e.g. "Do it again" on a report): use the patient's prescription
+    // for this exercise, preferring one that can start today, the same choice the backend makes.
+    try {
+      const forExercise = (await exercisesApi.myAssignments()).filter((a) => String(a.exercise?.id) === String(id));
+      assignment = forExercise.find((a) => a.startable) || forExercise[0] || null;
+    } catch {
+      assignment = null; // offline or not a patient: unchanged behaviour
+    }
   }
   return { exercise, assignment };
 }

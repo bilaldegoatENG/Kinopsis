@@ -15,6 +15,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -37,6 +39,8 @@ class YouTubeImportIntegrationTest {
 
     static final Path FAKE_TOOL;
     static final Path TMP = Path.of(System.getProperty("java.io.tmpdir"));
+    /** The stand-in tool is a /bin/sh script, so these tests only run where it can be executed (Linux, macOS, Docker). */
+    static final boolean POSIX = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
 
     static {
         try {
@@ -51,7 +55,7 @@ class YouTubeImportIntegrationTest {
                     case "$url" in *notavail*) exit 1;; esac
                     printf 'FAKE-MP4-BYTES' > "$(echo "$out" | sed 's/%(ext)s/mp4/')"
                     """);
-            Files.setPosixFilePermissions(FAKE_TOOL, PosixFilePermissions.fromString("rwxr-xr-x"));
+            if (POSIX) Files.setPosixFilePermissions(FAKE_TOOL, PosixFilePermissions.fromString("rwxr-xr-x"));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -91,6 +95,7 @@ class YouTubeImportIntegrationTest {
 
     @Test
     void therapistImportsAYouTubeVideoAndNothingIsKept() throws Exception {
+        assumeTrue(POSIX, "Skipped: the fake yt-dlp is a shell script and cannot run on this OS");
         String therapist = login(User.Role.THERAPIST);
         long before = leftoverFolders();
         byte[] body = mvc.perform(post("/api/therapist/reference-videos/youtube").header("Authorization", "Bearer " + therapist)
