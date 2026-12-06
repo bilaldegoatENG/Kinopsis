@@ -54,14 +54,14 @@ public class DemoDataSeeder implements ApplicationRunner {
             return;
         }
         if (!userRepository.existsByEmailIgnoreCase(ADMIN_EMAIL)) {
-            userRepository.save(user("Alex", "Admin", ADMIN_EMAIL, User.Role.ADMIN));
-            log.info("Seeded demo administrator {} (password from DEMO_USER_PASSWORD).", ADMIN_EMAIL);
+            userRepository.save(user("Alex", "Admin", ADMIN_EMAIL, "admin", "+96171100001", User.Role.ADMIN));
+            log.info("Seeded demo administrator {} / username admin (password from DEMO_USER_PASSWORD).", ADMIN_EMAIL);
         }
         if (userRepository.existsByEmailIgnoreCase(PATIENT_EMAIL)) return;
 
         User therapist = userRepository.findByEmailIgnoreCase(THERAPIST_EMAIL)
-                .orElseGet(() -> userRepository.save(user("Taylor", "Therapist", THERAPIST_EMAIL, User.Role.THERAPIST)));
-        User patient = user("Pat", "Patient", PATIENT_EMAIL, User.Role.PATIENT);
+                .orElseGet(() -> userRepository.save(user("Taylor", "Therapist", THERAPIST_EMAIL, "therapist", "+96171100002", User.Role.THERAPIST)));
+        User patient = user("Pat", "Patient", PATIENT_EMAIL, "patient", "+96171100003", User.Role.PATIENT);
         patient.setTherapist(therapist);
         patient.setRehabStatus(User.RehabStatus.IN_TREATMENT);
         userRepository.save(patient);
@@ -87,11 +87,14 @@ public class DemoDataSeeder implements ApplicationRunner {
             prescription.setApprovalNote("Demo data");
             assignmentRepository.save(prescription);
         }
-        log.info("Seeded demo accounts {} and {} (password from DEMO_USER_PASSWORD).", THERAPIST_EMAIL, PATIENT_EMAIL);
+        log.info("Seeded demo accounts 'therapist' and 'patient' (password from DEMO_USER_PASSWORD).");
     }
 
-    private User user(String firstName, String lastName, String email, User.Role role) {
+    private User user(String firstName, String lastName, String email, String username, String phone, User.Role role) {
         User user = new User();
+        // Skip a demo username or phone already taken by a real account rather than failing startup.
+        user.setUsername(userRepository.existsByUsername(username) ? username + ".demo" : username);
+        user.setPhone(userRepository.findByPhone(phone).isPresent() ? null : phone);
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setEmail(email);

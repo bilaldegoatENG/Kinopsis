@@ -65,10 +65,14 @@ class TherapistDashboardIntegrationTest {
 
         // The new patient can sign in with the temporary password and is a PATIENT.
         String patientToken = login(patient.get("email").asText(), "Temp1234");
-        call(get("/api/users/me"), patientToken, null).andExpect(jsonPath("$.role").value("PATIENT"));
+        call(get("/api/users/me"), patientToken, null).andExpect(jsonPath("$.role").value("PATIENT"))
+                .andExpect(jsonPath("$.mustChangePassword").value(true));
+        // Until they choose their own password, nothing else is allowed (enforced by the API, not only the app).
+        call(get("/api/assignments"), patientToken, null).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("PASSWORD_CHANGE_REQUIRED"));
 
         // Date of birth is required.
-        call(post("/api/therapist/patients/new"), therapistToken, Map.of("firstName", "X", "lastName", "Y", "email", "nodob-" + System.nanoTime() + "@test.local", "temporaryPassword", "Temp1234"))
+        call(post("/api/therapist/patients/new"), therapistToken, Map.of("phone", TestUsers.phone(), "firstName", "X", "lastName", "Y", "email", "nodob-" + System.nanoTime() + "@test.local", "temporaryPassword", "Temp1234"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.dateOfBirth").exists());
 
         // Duplicate email is rejected.
@@ -77,7 +81,7 @@ class TherapistDashboardIntegrationTest {
 
         // Edit profile details.
         call(put("/api/therapist/patients/" + patientId), therapistToken, Map.of(
-                "firstName", "Grace", "lastName", "Hopper", "phone", "+961 1 234 567",
+                "firstName", "Grace", "lastName", "Hopper", "phone", "+961 1 234 567", "email", patient.get("email").asText(),
                 "dateOfBirth", "1980-12-09", "primaryCondition", "Rotator cuff tendinopathy", "rehabStatus", "IN_TREATMENT"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rehabStatus").value("IN_TREATMENT"))
@@ -124,7 +128,7 @@ class TherapistDashboardIntegrationTest {
 
     @Test
     void patientsCannotUseTherapistEndpointsAndRoleChangesApplyImmediately() throws Exception {
-        String patientToken = login(createPatient(therapistToken, "Pat", "Ient").get("email").asText(), "Temp1234");
+        String patientToken = firstLogin(createPatient(therapistToken, "Pat", "Ient").get("email").asText());
         call(get("/api/therapist/dashboard"), patientToken, null).andExpect(status().isForbidden());
         call(get("/api/therapist/patients"), patientToken, null).andExpect(status().isForbidden());
 
@@ -143,7 +147,7 @@ class TherapistDashboardIntegrationTest {
     void prescriptionLifecycleAndPatientProgram() throws Exception {
         JsonNode patient = createPatient(therapistToken, "Rosa", "Parks");
         long patientId = patient.get("id").asLong();
-        String patientToken = login(patient.get("email").asText(), "Temp1234");
+        String patientToken = firstLogin(patient.get("email").asText());
 
         JsonNode prescription = read(call(post("/api/therapist/patients/" + patientId + "/assignments"), therapistToken,
                 prescriptionBody(10, 3, 4)).andExpect(status().isCreated()));
@@ -224,7 +228,7 @@ class TherapistDashboardIntegrationTest {
     void dashboardPerformanceAndReportsReflectRecordedSessions() throws Exception {
         JsonNode patient = createPatient(therapistToken, "Marie", "Curie");
         long patientId = patient.get("id").asLong();
-        String patientToken = login(patient.get("email").asText(), "Temp1234");
+        String patientToken = firstLogin(patient.get("email").asText());
         long prescriptionId = read(call(post("/api/therapist/patients/" + patientId + "/assignments"), therapistToken,
                 prescriptionBody(8, 1, 3))).get("id").asLong();
         call(post("/api/therapist/assignments/" + prescriptionId + "/approve"), therapistToken, Map.of("readinessConfirmed", true))
@@ -289,7 +293,7 @@ class TherapistDashboardIntegrationTest {
         assertThat(read(call(get("/api/therapist/patients/" + patientId + "/reports"), therapistToken, null))).hasSize(1);
 
         // Another patient can never read it, shared or not.
-        String strangerToken = login(createPatient(therapistToken, "Other", "Patient").get("email").asText(), "Temp1234");
+        String strangerToken = firstLogin(createPatient(therapistToken, "Other", "Patient").get("email").asText());
         call(get("/api/reports/" + reportId), strangerToken, null).andExpect(status().isNotFound());
         call(get("/api/therapist/reports/" + reportId), strangerToken, null).andExpect(status().isForbidden());
 
@@ -344,7 +348,7 @@ class TherapistDashboardIntegrationTest {
     }
 
     private static Map<String, Object> newPatientBody(String firstName, String lastName, String email) {
-        return Map.of("firstName", firstName, "lastName", lastName, "email", email, "temporaryPassword", "Temp1234", "dateOfBirth", "1980-05-20");
+        return Map.of("phone", TestUsers.phone(), "firstName", firstName, "lastName", lastName, "email", email, "temporaryPassword", "Temp1234", "dateOfBirth", "1980-05-20");
     }
 
     private Map<String, Object> prescriptionBody(int reps, int sets, int perWeek) {
@@ -379,9 +383,18 @@ class TherapistDashboardIntegrationTest {
         user.setFirstName("Test");
         user.setLastName(role.name());
         user.setEmail(email);
+        user.setUsername(TestUsers.usernameFor(user.getEmail()));
+        user.setPhone(TestUsers.phone());
         user.setRole(role);
         user.setPasswordHash(passwordEncoder.encode(PASSWORD));
         return userRepository.save(user);
+    }
+
+    /** Signs in with the temporary password and chooses a new one, as the app requires. */
+    private String firstLogin(String email) throws Exception {
+        String temporary = login(email, "Temp1234");
+        return read(call(put("/api/users/me/password"), temporary, Map.of("currentPassword", "Temp1234", "newPassword", "Changed123"))
+                .andExpect(status().isOk())).get("token").asText();
     }
 
     private String login(String email, String password) throws Exception {

@@ -60,17 +60,26 @@ export function AuthProvider({ children }) {
           setUser(null);
           cacheUser(null);
         }
+        // The server says this account still has a temporary password (e.g. reset by an admin
+        // while signed in): show the "choose your password" screen.
+        if (event === "password-change-required") {
+          setUser((u) => {
+            const next = u ? { ...u, mustChangePassword: true } : u;
+            cacheUser(next);
+            return next;
+          });
+        }
       }),
     []
   );
 
   const login = useCallback(
-    async (email, password, remember = true) => {
+    async (username, password, remember = true) => {
       try {
-        const data = await authApi.login(email.trim(), password);
+        const data = await authApi.login(username.trim(), password);
         applyAuth(data);
         // Remember who signs in on this device (never the password).
-        if (remember) saveAccount(data.user || { email: email.trim() });
+        if (remember) saveAccount(data.user);
         return { ok: true };
       } catch (err) {
         return { ok: false, message: errorMessage(err, "Login failed"), fieldErrors: fieldErrors(err) };
@@ -101,7 +110,9 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
-  const value = useMemo(() => ({ user, status, login, logout, updateUser }), [user, status, login, logout, updateUser]);
+  // applyAuth is also used after a password change, which returns a fresh token pair
+  // (every earlier session of the account is signed out by the server).
+  const value = useMemo(() => ({ user, status, login, logout, updateUser, applyAuth }), [user, status, login, logout, updateUser, applyAuth]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

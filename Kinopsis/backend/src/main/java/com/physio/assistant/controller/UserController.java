@@ -2,13 +2,13 @@ package com.physio.assistant.controller;
 
 import com.physio.assistant.dto.ExerciseDtos.AssignmentResponse;
 import com.physio.assistant.dto.ProgressDtos.ProgressResponse;
+import com.physio.assistant.dto.AuthDtos.AuthResponse;
 import com.physio.assistant.dto.UserDtos.*;
 import com.physio.assistant.security.CurrentUser;
 import com.physio.assistant.service.ExerciseService;
 import com.physio.assistant.service.ProgressService;
 import com.physio.assistant.service.UserService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -36,13 +36,13 @@ public class UserController {
 
     @PutMapping("/users/me")
     public ProfileResponse update(Authentication auth, @Valid @RequestBody UpdateProfileRequest request) {
-        return userService.updateProfile(CurrentUser.of(auth).userId(), request);
+        return userService.updateProfile(CurrentUser.of(auth), request);
     }
 
+    /** Returns a fresh token pair: older tokens (other devices) stop working. */
     @PutMapping("/users/me/password")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePassword(Authentication auth, @Valid @RequestBody ChangePasswordRequest request) {
-        userService.changePassword(CurrentUser.of(auth).userId(), request);
+    public AuthResponse changePassword(Authentication auth, @Valid @RequestBody ChangePasswordRequest request) {
+        return userService.changePassword(CurrentUser.of(auth).userId(), request);
     }
 
     @GetMapping("/assignments")

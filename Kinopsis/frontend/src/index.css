@@ -478,3 +478,42 @@ details.panel[open] summary { margin-bottom: 10px; }
 .row-tight { gap: 0 12px !important; }
 
 .transfer-card { width: 100%; max-width: 420px; }
+
+/* ---------- dialogs (native <dialog>, see components/Dialog.jsx) ---------- */
+.dialog {
+  width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; overflow: auto;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+}
+.dialog.dialog-wide { width: min(720px, calc(100vw - 24px)); }
+.dialog::backdrop { background: rgba(8, 20, 17, 0.55); }
+.dialog[open] { animation: dialog-in 0.16s ease-out; }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 0; }
+.dialog-head h2 { margin: 0; font-size: 1.2rem; }
+.dialog-danger .dialog-head h2 { color: var(--danger); }
+.dialog-body { padding: 14px 18px 18px; }
+.dialog-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+.dialog-list { margin: 8px 0 12px; padding-left: 20px; }
+.dialog-list li { margin: 2px 0; }
+.input-with-action { display: flex; gap: 8px; align-items: center; }
+.input-with-action .input { flex: 1; min-width: 0; }
+.input-with-action .btn { flex: none; }
+/* Password box with a show/hide button inside (components/PasswordInput.jsx). */
+.password-input { position: relative; }
+.password-input .input { padding-right: 48px; }
+.password-input .password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; }
+.password-input input::-ms-reveal { display: none; } /* Edge's own eye button would duplicate ours */
+.secret-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.1rem; letter-spacing: 0.04em; user-select: all; }
+
+/* ---------- password recovery ---------- */
+.auth-foot { margin-top: 18px; text-align: center; font-size: 0.92rem; }
+.channel-options { display: grid; gap: 8px; margin: 4px 0 16px; border: 0; padding: 0; }
+.channel-options legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.channel-option { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.channel-option:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.channel-option input { accent-color: var(--primary); width: 18px; height: 18px; }
+.code-input { font-size: 1.4rem; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.steps { display: flex; gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; }
+.steps li { flex: 1; height: 4px; border-radius: 2px; background: var(--border); }
+.steps li.done { background: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }

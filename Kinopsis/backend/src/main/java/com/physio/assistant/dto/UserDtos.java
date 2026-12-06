@@ -1,6 +1,5 @@
 package com.physio.assistant.dto;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
@@ -12,28 +11,37 @@ import java.time.LocalDateTime;
 public class UserDtos {
 
     public record ProfileResponse(
-            Long id, String firstName, String lastName, String email, String role,
-            TherapistSummary therapist, LocalDateTime createdAt
+            Long id, String username, String firstName, String lastName, String email, String phone, String role,
+            TherapistSummary therapist, LocalDateTime createdAt,
+            /** Which profile fields this user may change themselves (patients: phone and email only). */
+            boolean canEditName, boolean mustChangePassword
     ) {}
 
-    public record TherapistSummary(Long id, String firstName, String lastName, String email) {}
+    public record TherapistSummary(Long id, String firstName, String lastName, String email, String phone) {}
 
+    /**
+     * Self-service profile update. Patients may change only their phone number and email (their
+     * name is part of the clinical record and is maintained by the clinic); staff may also change
+     * their name. Usernames are changed by an administrator.
+     */
     public record UpdateProfileRequest(
-            @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
-            @NotBlank(message = "Last name is required") @Size(max = 100) String lastName
+            @Size(max = 100) String firstName,
+            @Size(max = 100) String lastName,
+            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
+            @Size(max = 255) String email
     ) {}
 
     public record ChangePasswordRequest(
             @NotBlank(message = "Current password is required") String currentPassword,
             @NotBlank(message = "New password is required")
             @Size(min = 8, max = 72, message = "Password must be 8-72 characters")
-            @Pattern(regexp = PASSWORD_RULE, message = "Password must contain at least one letter and one number")
+            @Pattern(regexp = AuthDtos.PASSWORD_RULE, message = AuthDtos.PASSWORD_MESSAGE)
             String newPassword
     ) {}
 
     /** A patient as listed and viewed by their physiotherapist. */
     public record PatientSummary(
-            Long id, String firstName, String lastName, String email,
+            Long id, String username, String firstName, String lastName, String email,
             int activeAssignments, LocalDateTime lastSessionAt,
             String accountStatus, String rehabStatus,
             String phone, LocalDate dateOfBirth, String primaryCondition,
@@ -42,37 +50,39 @@ public class UserDtos {
             Boolean welcomeEmailSent
     ) {
         public PatientSummary withWelcomeEmailSent(boolean sent) {
-            return new PatientSummary(id, firstName, lastName, email, activeAssignments, lastSessionAt, accountStatus, rehabStatus,
+            return new PatientSummary(id, username, firstName, lastName, email, activeAssignments, lastSessionAt, accountStatus, rehabStatus,
                     phone, dateOfBirth, primaryCondition, registeredAt, sent);
         }
     }
 
-    public record LinkPatientRequest(@NotBlank(message = "Patient email is required") String email) {}
+    /** Links an existing patient account to the caller by username ({@code email}: older clients only). */
+    public record LinkPatientRequest(@Size(max = 50) String username, @Size(max = 255) String email) {}
 
-    private static final String PASSWORD_RULE = "^(?=.*[A-Za-z])(?=.*\\d).+$";
     private static final String REHAB_STATUS_RULE = "ASSESSMENT|IN_TREATMENT|ON_HOLD|DISCHARGED";
-    private static final String PHONE_RULE = "^[+0-9 ()\\-]{0,30}$";
 
     /** A physiotherapist creates an account for a new patient, linked to themselves. */
     public record CreatePatientRequest(
             @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
             @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
-            @Email(message = "Enter a valid email address") @NotBlank(message = "Email is required") @Size(max = 255) String email,
+            @Size(max = 50) String username,
+            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
+            @Size(max = 255) String email,
             @NotBlank(message = "A temporary password is required")
             @Size(min = 8, max = 72, message = "Password must be 8-72 characters")
-            @Pattern(regexp = PASSWORD_RULE, message = "Password must contain at least one letter and one number")
+            @Pattern(regexp = AuthDtos.PASSWORD_RULE, message = AuthDtos.PASSWORD_MESSAGE)
             String temporaryPassword,
-            @Pattern(regexp = PHONE_RULE, message = "Enter a valid phone number") String phone,
             @NotNull(message = "Date of birth is required")
             @Past(message = "Date of birth must be in the past") LocalDate dateOfBirth,
             @Size(max = 255) String primaryCondition,
             @Pattern(regexp = REHAB_STATUS_RULE, message = "Unknown rehabilitation status") String rehabStatus
     ) {}
 
+    /** Staff (the treating physiotherapist or an administrator) edit a patient's profile. */
     public record UpdatePatientRequest(
             @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
             @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
-            @Pattern(regexp = PHONE_RULE, message = "Enter a valid phone number") String phone,
+            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
+            @Size(max = 255) String email,
             @NotNull(message = "Date of birth is required")
             @Past(message = "Date of birth must be in the past") LocalDate dateOfBirth,
             @Size(max = 255) String primaryCondition,

@@ -22,11 +22,24 @@ public class User {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    @Column(nullable = false, unique = true, length = 255)
+    /** Sign-in name, stored lowercase, unique (UsernameRules). */
+    @Column(nullable = false, unique = true, length = 50)
+    private String username;
+
+    /** Optional. Unique when present; any number of accounts may have none. */
+    @Column(unique = true, length = 255)
     private String email;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
+
+    /** Access tokens issued before this moment are rejected (password change, reset or recovery). */
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
+    /** Set when an administrator or physiotherapist chose the password; cleared when the user changes it. */
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -41,9 +54,11 @@ public class User {
     @JoinColumn(name = "therapist_id")
     private User therapist;
 
-    // Patient profile details, maintained by the physiotherapist. Null for staff accounts.
-    @Column(length = 30)
+    /** E.164 ("+96171123456"), unique. Required for new and edited accounts; older accounts may still lack one. */
+    @Column(length = 30, unique = true)
     private String phone;
+
+    // Patient profile details, maintained by the physiotherapist. Null for staff accounts.
 
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
@@ -84,5 +99,12 @@ public class User {
 
     public boolean isPatient() {
         return role == Role.PATIENT;
+    }
+
+    /** Stores a new password hash and invalidates every access token issued before now. */
+    public void changePasswordHash(String hash, boolean mustChangeNext) {
+        this.passwordHash = hash;
+        this.mustChangePassword = mustChangeNext;
+        this.passwordChangedAt = LocalDateTime.now();
     }
 }

@@ -6,6 +6,8 @@ import Layout from "./components/Layout";
 import { Spinner } from "./components/ui";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ChangePasswordRequired from "./pages/ChangePasswordRequired";
 import Dashboard from "./pages/Dashboard";
 import Exercises from "./pages/Exercises";
 import ExerciseDetail from "./pages/ExerciseDetail";
@@ -40,8 +42,19 @@ function RequireAuth({ children, roles }) {
   const location = useLocation();
   if (status === "restoring") return <Spinner label="Signing you in…" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // A temporary password must be replaced before anything else (the server enforces the same).
+  if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
   return children;
+}
+
+/** The "choose your own password" screen, only while the account has a temporary password. */
+function RequirePasswordChange() {
+  const { user, status } = useAuth();
+  if (status === "restoring") return <Spinner label="Signing you in…" />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!user.mustChangePassword) return <Navigate to="/dashboard" replace />;
+  return <ChangePasswordRequired />;
 }
 
 /** Admins land on administration, physiotherapists on their caseload, patients on their program. */
@@ -72,6 +85,9 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
+      {/* Password recovery by one-time code: a website page (the Android app links to the website). */}
+      <Route path="/forgot-password" element={Capacitor.isNativePlatform() ? <Navigate to="/login" replace /> : <PublicOnly><ForgotPassword /></PublicOnly>} />
+      <Route path="/change-password" element={<RequirePasswordChange />} />
       {/* No self-registration: accounts are created by an administrator. */}
       <Route path="/register" element={<Navigate to="/login" replace />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>

@@ -85,7 +85,7 @@ export default function Assignments() {
               <li key={p.id} className="list-item">
                 <div className="main">
                   <div className="title">{p.firstName} {p.lastName} <span className="muted small">#{p.id}</span> {p.status === "DISABLED" && <span className="badge danger">Deactivated</span>}</div>
-                  <div className="sub">{p.email}</div>
+                  <div className="sub">{p.username}{p.phone ? ` · ${p.phone}` : ""}</div>
                 </div>
                 <label className="inline-field" style={{ minWidth: 200 }}>Physiotherapist
                   <select className="input" value={p.therapistId ?? ""} onChange={(e) => assign(p, e.target.value)} aria-label={`Physiotherapist for ${p.firstName} ${p.lastName}`}>

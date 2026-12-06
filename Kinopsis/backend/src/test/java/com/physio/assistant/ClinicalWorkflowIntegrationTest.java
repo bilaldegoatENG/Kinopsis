@@ -68,11 +68,11 @@ class ClinicalWorkflowIntegrationTest {
     @Test
     void adminManagesUsersRolesAndAssignmentsWithAuditTrail() throws Exception {
         // A patient account needs a date of birth; staff accounts do not.
-        call(post("/api/admin/users"), admin, Map.of("firstName", "No", "lastName", "Dob", "email", unique("nodob"),
+        call(post("/api/admin/users"), admin, Map.of("phone", TestUsers.phone(), "firstName", "No", "lastName", "Dob", "email", unique("nodob"),
                 "temporaryPassword", "Temp1234", "role", "PATIENT")).andExpect(status().isBadRequest());
-        call(post("/api/admin/users"), admin, Map.of("firstName", "Tia", "lastName", "Staff", "email", unique("tia"),
+        call(post("/api/admin/users"), admin, Map.of("phone", TestUsers.phone(), "firstName", "Tia", "lastName", "Staff", "email", unique("tia"),
                 "temporaryPassword", "Temp1234", "role", "THERAPIST")).andExpect(status().isCreated());
-        JsonNode created = read(call(post("/api/admin/users"), admin, Map.of("firstName", "Nina", "lastName", "New",
+        JsonNode created = read(call(post("/api/admin/users"), admin, Map.of("phone", TestUsers.phone(), "firstName", "Nina", "lastName", "New",
                 "email", unique("nina"), "temporaryPassword", "Temp1234", "role", "PATIENT", "dateOfBirth", "1980-05-20")).andExpect(status().isCreated()));
         long patientId = created.get("id").asLong();
         assertThat(created.get("therapistId").isNull()).isTrue();
@@ -107,11 +107,12 @@ class ClinicalWorkflowIntegrationTest {
         call(put("/api/admin/users/" + patientId + "/status"), admin, Map.of("status", "ACTIVE")).andExpect(status().isOk());
 
         // A patient with no clinical history can be promoted; one with history needs an explicit confirmation.
-        JsonNode promotable = read(call(post("/api/admin/users"), admin, Map.of("firstName", "Sam", "lastName", "Staff",
+        JsonNode promotable = read(call(post("/api/admin/users"), admin, Map.of("phone", TestUsers.phone(), "firstName", "Sam", "lastName", "Staff",
                 "email", unique("sam"), "temporaryPassword", "Temp1234", "role", "PATIENT", "dateOfBirth", "1980-05-20")));
         call(put("/api/admin/users/" + promotable.get("id").asLong() + "/role"), admin, Map.of("role", "THERAPIST"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("THERAPIST"));
-        String freshPatient = login(created.get("email").asText(), "Temp1234");
+        String freshPatient = read(call(put("/api/users/me/password"), login(created.get("email").asText(), "Temp1234"),
+                Map.of("currentPassword", "Temp1234", "newPassword", PASSWORD)).andExpect(status().isOk())).get("token").asText();
         call(post("/api/patient/assessments"), freshPatient, Map.of()).andExpect(status().isCreated());
         JsonNode records = read(call(get("/api/admin/users/" + patientId + "/clinical-records"), admin, null).andExpect(status().isOk()));
         assertThat(records.get("assessments").asLong()).isPositive();
@@ -463,11 +464,15 @@ class ClinicalWorkflowIntegrationTest {
 
     /** A patient account created by the admin, optionally assigned to {@link #therapist}. */
     private Patient newPatient(boolean assigned) throws Exception {
-        Map<String, Object> body = new HashMap<>(Map.of("firstName", "Pat", "lastName", "Patient", "email", unique("pat"),
+        Map<String, Object> body = new HashMap<>(Map.of("phone", TestUsers.phone(), "firstName", "Pat", "lastName", "Patient", "email", unique("pat"),
                 "temporaryPassword", "Temp1234", "role", "PATIENT", "dateOfBirth", "1980-05-20"));
         if (assigned) body.put("therapistId", therapistId);
         JsonNode created = read(call(post("/api/admin/users"), admin, body).andExpect(status().isCreated()));
-        return new Patient(created.get("id").asLong(), login(created.get("email").asText(), "Temp1234"));
+        // Accounts created by an admin must choose their own password first.
+        String temporary = login(created.get("email").asText(), "Temp1234");
+        String token = read(call(put("/api/users/me/password"), temporary, Map.of("currentPassword", "Temp1234", "newPassword", PASSWORD))
+                .andExpect(status().isOk())).get("token").asText();
+        return new Patient(created.get("id").asLong(), token);
     }
 
     private void approvedBaseline(Patient p, double min, double max, double reps) throws Exception {
@@ -569,6 +574,8 @@ class ClinicalWorkflowIntegrationTest {
         u.setFirstName(Character.toUpperCase(prefix.charAt(0)) + prefix.substring(1));
         u.setLastName("Tester");
         u.setEmail(unique(prefix));
+        u.setUsername(TestUsers.usernameFor(u.getEmail()));
+        u.setPhone(TestUsers.phone());
         u.setRole(role);
         u.setPasswordHash(passwordEncoder.encode(PASSWORD));
         return userRepository.save(u);

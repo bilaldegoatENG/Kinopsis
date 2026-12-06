@@ -2,7 +2,7 @@ package com.physio.assistant.config;
 
 import com.physio.assistant.repository.SessionRepository;
 import com.physio.assistant.security.AuthPrincipal;
-import com.physio.assistant.security.JwtService;
+import com.physio.assistant.security.TokenAuthenticator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
@@ -39,13 +39,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private static final Pattern SESSION_TOPIC = Pattern.compile("^/topic/sessions/(\\d+)/feedback$");
 
-    private final JwtService jwtService;
+    private final TokenAuthenticator tokenAuthenticator;
     private final SessionRepository sessionRepository;
     private final String[] allowedOrigins;
 
-    public WebSocketConfig(JwtService jwtService, SessionRepository sessionRepository,
+    public WebSocketConfig(TokenAuthenticator tokenAuthenticator, SessionRepository sessionRepository,
                            @Value("${app.cors.allowed-origins}") String allowedOrigins) {
-        this.jwtService = jwtService;
+        this.tokenAuthenticator = tokenAuthenticator;
         this.sessionRepository = sessionRepository;
         this.allowedOrigins = allowedOrigins.split("\\s*,\\s*");
     }
@@ -72,7 +72,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 if (StompCommand.CONNECT.equals(accessor.getCommand())) {
                     String header = accessor.getFirstNativeHeader("Authorization");
                     AuthPrincipal principal = header != null && header.startsWith("Bearer ")
-                            ? jwtService.authenticate(header.substring(7)).orElse(null) : null;
+                            ? tokenAuthenticator.authenticate(header.substring(7))
+                                    .filter(a -> !a.mustChangePassword()).map(TokenAuthenticator.Account::principal).orElse(null)
+                            : null;
                     if (principal == null) throw new MessageDeliveryException("Unauthorized");
                     accessor.setUser(new UsernamePasswordAuthenticationToken(
                             principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + principal.role()))));

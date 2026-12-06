@@ -22,7 +22,8 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
-    locations: classpath:db/migration/{vendor}
+    # {vendor}: SQL per database. common: Java migrations that run on every database (V6_1 backfill).
+    locations: classpath:db/migration/{vendor},classpath:db/migration/common
   jackson:
     serialization:
       write-dates-as-timestamps: false
@@ -63,6 +64,20 @@ app:
     starttls: ${MAIL_STARTTLS:true}
     from: ${MAIL_FROM:}
   public-url: ${APP_PUBLIC_URL:http://localhost:5173}
+  # Phone numbers typed without a country code are read in this region (ISO 3166 code).
+  phone:
+    default-region: ${PHONE_DEFAULT_REGION:LB}
+  # SMS for password recovery codes (see sms/SmsConfig.java): none | log (development only) | twilio.
+  sms:
+    provider: ${SMS_PROVIDER:none}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from-number: ${TWILIO_FROM_NUMBER:}
+      messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
+  recovery:
+    # Key for hashing recovery codes. Defaults to JWT_SECRET; set a separate value to rotate them independently.
+    secret: ${RECOVERY_SECRET:${JWT_SECRET:}}
   seed:
     demo-data: ${SEED_DEMO_DATA:false}
     demo-password: ${DEMO_USER_PASSWORD:}

@@ -64,12 +64,15 @@
 .mock-figure .head { fill: none; stroke: #5eead4; stroke-width: 4; }
 .mock-figure circle { fill: #ecfeff; }
 .mock-figure .head { fill: none; }
-.mock-figure .arm { transform-box: view-box; transform-origin: 220px 118px; animation: lp-raise 3.2s ease-in-out infinite; }
-@keyframes lp-raise { 0%, 8% { transform: rotate(70deg); } 42%, 62% { transform: rotate(-2deg); } 96%, 100% { transform: rotate(70deg); } }
+/* Rotation is set from Landing.jsx (DEMO timeline), so the arm and the numbers stay in step. */
+.mock-figure .arm { transform-box: view-box; transform-origin: 220px 118px; }
 .mock-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; }
 .mock-hud .hud-chip { font-size: 0.78rem; }
 .mock-hud .hud-reps { font-size: 1.25rem; padding: 4px 12px; }
 .mock-bubble { position: absolute; left: 50%; bottom: 12px; max-width: 300px; transform: translateX(-50%); width: min(90%, 360px); background: rgba(21, 128, 61, 0.92); color: #fff; font-weight: 600; font-size: 0.9rem; text-align: center; padding: 9px 12px; border-radius: 12px; }
+.mock-bubble { transition: background-color 0.25s ease; }
+.mock-bubble.warn { background: rgba(180, 83, 9, 0.94); }
+.mock-bubble.done { background: rgba(15, 118, 110, 0.94); }
 .mock-side { padding: 14px; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--border); }
 @media (min-width: 640px) { .mock-side { border-top: 0; border-left: 1px solid var(--border); } }
 .mock-side .phase-track { flex-wrap: wrap; }
@@ -128,6 +131,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-enter] .lp-copy > *, [data-enter] .app-frame { animation: none; }
-  .mock-figure .arm { animation: none; transform: rotate(-2deg); }
+  .mock-bubble { transition: none; }
   .lp-card, .lp-card:hover { transition: none; transform: none; }
+}
+
+/* "How it works": folded away until opened (grid rows animate between 0 and the content height). */
+.lp-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; scroll-margin-top: 72px; }
+.lp-collapse.open { grid-template-rows: 1fr; }
+.lp-collapse-inner { overflow: hidden; min-height: 0; opacity: 0; transition: opacity 0.25s ease; }
+.lp-collapse.open .lp-collapse-inner { opacity: 1; }
+.lp-collapse h2:focus { outline: none; }
+.lp-how-toggle svg { margin-left: 6px; transition: transform 0.25s ease; }
+.lp-how-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .lp-collapse, .lp-collapse-inner, .lp-how-toggle svg { transition: none; }
 }

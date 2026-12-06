@@ -4,12 +4,13 @@ import { errorMessage, fieldErrors } from "../../api/client";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { relativeDay } from "../../lib/format";
-import { EMAIL_RE, passwordError } from "../../lib/validation";
+import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
 import { REHAB_STATUS_LABELS, REHAB_STATUS_TONES } from "../../lib/clinicalLabels";
 import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import UsernameField from "../../components/UsernameField";
 
 const EMPTY_NEW_PATIENT = {
-  firstName: "", lastName: "", email: "", temporaryPassword: "",
+  firstName: "", lastName: "", username: "", email: "", temporaryPassword: "",
   phone: "", dateOfBirth: "", primaryCondition: "", rehabStatus: "ASSESSMENT",
 };
 
@@ -101,7 +102,7 @@ export default function Patients() {
                     <tr key={patient.id}>
                       <td className="primary">
                         <Link to={`/patients/${patient.id}`}><strong>{patient.firstName} {patient.lastName}</strong></Link>
-                        <div className="small muted">{patient.email}</div>
+                        <div className="small muted">{patient.username}{patient.email ? ` · ${patient.email}` : ""}</div>
                       </td>
                       <td data-label="ID">#{patient.id}</td>
                       <td data-label="Condition">{patient.primaryCondition || <span className="muted">—</span>}</td>
@@ -132,7 +133,14 @@ function NewPatientForm({ onDone }) {
     const fields = {};
     if (!form.firstName.trim()) fields.firstName = "First name is required";
     if (!form.lastName.trim()) fields.lastName = "Last name is required";
-    if (!EMAIL_RE.test(form.email.trim())) fields.email = "Enter a valid email address";
+    if (form.username.trim()) {
+      const u = usernameError(form.username);
+      if (u) fields.username = u;
+    }
+    const phone = phoneError(form.phone);
+    if (phone) fields.phone = phone;
+    const email = optionalEmailError(form.email);
+    if (email) fields.email = email;
     const pw = passwordError(form.temporaryPassword);
     if (pw) fields.temporaryPassword = pw;
     if (!form.dateOfBirth) fields.dateOfBirth = "Date of birth is required";
@@ -148,15 +156,17 @@ function NewPatientForm({ onDone }) {
     try {
       const created = await therapistApi.createPatient({
         ...form,
-        email: form.email.trim(),
-        phone: form.phone.trim() || null,
+        username: form.username.trim() || null,
+        email: form.email.trim() || null,
+        phone: form.phone.trim(),
         dateOfBirth: form.dateOfBirth,
         primaryCondition: form.primaryCondition.trim() || null,
       });
       setForm(EMPTY_NEW_PATIENT);
       setState({ busy: false, error: null, fields: {}, created });
     } catch (err) {
-      setState({ busy: false, error: errorMessage(err), fields: fieldErrors(err), created: null });
+      const f = fieldErrors(err);
+      setState({ busy: false, error: Object.keys(f).length ? null : errorMessage(err), fields: f, created: null });
     }
   }
 
@@ -165,10 +175,11 @@ function NewPatientForm({ onDone }) {
     return (
       <section className="card">
         <div className="alert success">
-          Account created for <strong>{p.firstName} {p.lastName}</strong>.{" "}
+          Account created for <strong>{p.firstName} {p.lastName}</strong> with username <strong>{p.username}</strong>.{" "}
           {p.welcomeEmailSent
             ? <>Their sign-in details were emailed to {p.email}.</>
-            : <>The email could not be sent: give them their email ({p.email}) and the temporary password yourself.</>}
+            : <>No email was sent: give them their username and the temporary password yourself.</>}{" "}
+          They will choose their own password when they first sign in.
         </div>
         <div className="row mt-12">
           <Link className="btn" to={`/patients/${p.id}?tab=program`}>Assign exercises</Link>
@@ -184,11 +195,15 @@ function NewPatientForm({ onDone }) {
       <div className="grid cols-2" style={{ gap: 0, columnGap: 14 }}>
         <Field label="First name" htmlFor="np-first" error={state.fields.firstName}><input id="np-first" className="input" value={form.firstName} onChange={set("firstName")} /></Field>
         <Field label="Last name" htmlFor="np-last" error={state.fields.lastName}><input id="np-last" className="input" value={form.lastName} onChange={set("lastName")} /></Field>
-        <Field label="Email" htmlFor="np-email" error={state.fields.email}><input id="np-email" className="input" type="email" value={form.email} onChange={set("email")} /></Field>
-        <Field label="Temporary password" htmlFor="np-pw" error={state.fields.temporaryPassword} help="At least 8 characters with a letter and a number.">
+        <UsernameField id="np-user" value={form.username} onChange={(v) => setForm((f) => ({ ...f, username: v }))}
+          firstName={form.firstName} lastName={form.lastName} suggest error={state.fields.username} />
+        <Field label="Phone number" htmlFor="np-phone" error={state.fields.phone} help="Required. Local numbers are read as Lebanese; add +country code otherwise.">
+          <input id="np-phone" className="input" type="tel" autoComplete="off" value={form.phone} onChange={set("phone")} />
+        </Field>
+        <Field label="Email (optional)" htmlFor="np-email" error={state.fields.email}><input id="np-email" className="input" type="email" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
+        <Field label="Temporary password" htmlFor="np-pw" error={state.fields.temporaryPassword} help="At least 8 characters with a letter and a number. They replace it at first sign-in.">
           <input id="np-pw" className="input" type="text" autoComplete="off" value={form.temporaryPassword} onChange={set("temporaryPassword")} />
         </Field>
-        <Field label="Phone (optional)" htmlFor="np-phone" error={state.fields.phone}><input id="np-phone" className="input" type="tel" value={form.phone} onChange={set("phone")} /></Field>
         <Field label="Date of birth" htmlFor="np-dob" error={state.fields.dateOfBirth}><input id="np-dob" className="input" type="date" value={form.dateOfBirth} onChange={set("dateOfBirth")} /></Field>
         <Field label="Primary condition (optional)" htmlFor="np-cond" error={state.fields.primaryCondition}><input id="np-cond" className="input" maxLength={255} value={form.primaryCondition} onChange={set("primaryCondition")} /></Field>
         <Field label="Rehabilitation status" htmlFor="np-status" error={state.fields.rehabStatus}>
@@ -207,15 +222,15 @@ function NewPatientForm({ onDone }) {
 }
 
 function LinkPatientForm({ onDone }) {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [state, setState] = useState({ busy: false, error: null });
 
   async function handleLinkPatient(e) {
     e.preventDefault();
-    if (!EMAIL_RE.test(email.trim())) return setState({ busy: false, error: "Enter the patient's email address" });
+    if (usernameError(username)) return setState({ busy: false, error: "Enter the patient's username" });
     setState({ busy: true, error: null });
     try {
-      await therapistApi.linkPatient(email.trim());
+      await therapistApi.linkPatient(username.trim().toLowerCase());
       onDone();
     } catch (err) {
       setState({ busy: false, error: errorMessage(err) });
@@ -225,8 +240,9 @@ function LinkPatientForm({ onDone }) {
   return (
     <form className="card" onSubmit={handleLinkPatient} noValidate>
       <h2>Link an existing patient account</h2>
-      <Field label="Patient email" htmlFor="link-email" error={state.error} help="For patients who registered themselves in the app.">
-        <input id="link-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Field label="Patient username" htmlFor="link-user" error={state.error} help="For a patient who already has an account but no physiotherapist. They can see their username in Profile.">
+        <input id="link-user" className="input" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          value={username} onChange={(e) => setUsername(e.target.value)} />
       </Field>
       <div className="row">
         <button type="submit" className="btn" disabled={state.busy}>{state.busy ? "Linking…" : "Link patient"}</button>

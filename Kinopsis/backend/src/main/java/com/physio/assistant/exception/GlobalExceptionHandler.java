@@ -30,7 +30,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Object> handleApiException(ApiException ex, HttpServletRequest req) {
-        return ResponseEntity.status(ex.getStatus()).body(body(ex.getStatus(), ex.getMessage(), req));
+        Map<String, Object> body = body(ex.getStatus(), ex.getMessage(), req);
+        if (ex.getField() != null) body.put("fieldErrors", Map.of(ex.getField(), ex.getMessage()));
+        return ResponseEntity.status(ex.getStatus()).body(body);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -73,9 +75,23 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> handleConflict(DataIntegrityViolationException ex, HttpServletRequest req) {
-        log.warn("Data integrity violation on {}: {}", req.getRequestURI(), ex.getMostSpecificCause().getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(body(HttpStatus.CONFLICT, "The request conflicts with existing data", req));
+        String cause = String.valueOf(ex.getMostSpecificCause().getMessage());
+        log.warn("Data integrity violation on {}: {}", req.getRequestURI(), cause);
+        // The availability checks run first, so reaching here on an account field means another
+        // request took the value in the meantime (two admins creating "minna.zeidan" at once).
+        String c = cause.toLowerCase(java.util.Locale.ROOT);
+        String field = c.contains("uq_users_username") ? "username"
+                : c.contains("uq_users_phone") ? "phone"
+                : c.contains("users") && c.contains("email") ? "email" : null;
+        String message = switch (field == null ? "" : field) {
+            case "username" -> "This username was just taken by another account. Choose another one.";
+            case "phone" -> "This phone number is already used by another account.";
+            case "email" -> "This email address is already used by another account.";
+            default -> "The request conflicts with existing data";
+        };
+        Map<String, Object> body = body(HttpStatus.CONFLICT, message, req);
+        if (field != null) body.put("fieldErrors", Map.of(field, message));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     @ExceptionHandler(Exception.class)

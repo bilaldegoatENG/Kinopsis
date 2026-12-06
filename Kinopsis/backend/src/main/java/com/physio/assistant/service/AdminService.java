@@ -19,9 +19,10 @@ import java.util.*;
  * Administrator controls: accounts, roles, activation, therapist–patient assignment,
  * workloads, statistics and the audit trail.
  *
- * Records are never deleted. Changes that would orphan clinical records are refused (a
- * therapist with patients cannot lose the role; a patient with clinical history cannot become
- * staff); deactivation is the way to remove access.
+ * Changes that would orphan clinical records are refused (a therapist with patients cannot lose
+ * the role; a patient with clinical history cannot become staff without confirmation).
+ * Deactivation removes access and keeps everything; permanent deletion is a separate, explicit
+ * operation (UserDeletionService).
  */
 @Service
 public class AdminService {
@@ -41,13 +42,17 @@ public class AdminService {
     private final AccountEmailService accountEmailService;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
+    private final AccountIdentityService identityService;
+    private final PasswordResetCodeRepository resetCodeRepository;
+    private final java.security.SecureRandom random = new java.security.SecureRandom();
 
     public AdminService(UserRepository userRepository, PatientAssessmentRepository assessmentRepository,
                         ExerciseAssignmentRepository assignmentRepository, PatientVideoSubmissionRepository submissionRepository,
                         SessionRepository sessionRepository, ExercisePerformanceRepository performanceRepository,
                         AuditLogRepository auditLogRepository, AuthService authService, AuditService auditService,
                         NotificationService notificationService, AssessmentService assessmentService, VideoService videoService,
-                        PasswordEncoder passwordEncoder, ObjectMapper objectMapper, AccountEmailService accountEmailService) {
+                        PasswordEncoder passwordEncoder, ObjectMapper objectMapper, AccountEmailService accountEmailService,
+                        AccountIdentityService identityService, PasswordResetCodeRepository resetCodeRepository) {
         this.userRepository = userRepository;
         this.assessmentRepository = assessmentRepository;
         this.assignmentRepository = assignmentRepository;
@@ -63,6 +68,8 @@ public class AdminService {
         this.passwordEncoder = passwordEncoder;
         this.objectMapper = objectMapper;
         this.accountEmailService = accountEmailService;
+        this.identityService = identityService;
+        this.resetCodeRepository = resetCodeRepository;
     }
 
     // ---------------------------------------------------------------- users
@@ -74,7 +81,10 @@ public class AdminService {
                 .filter(u -> role == null || role.isBlank() || u.getRole().name().equalsIgnoreCase(role))
                 .filter(u -> status == null || status.isBlank() || u.getStatus().name().equalsIgnoreCase(status))
                 .filter(u -> q.isEmpty() || u.getFullName().toLowerCase(Locale.ROOT).contains(q)
-                        || u.getEmail().contains(q) || String.valueOf(u.getId()).equals(q.replaceFirst("^#", "")))
+                        || u.getUsername().contains(q)
+                        || (u.getEmail() != null && u.getEmail().contains(q))
+                        || (u.getPhone() != null && u.getPhone().replace("+", "").contains(q.replaceAll("[^0-9]", "")) && q.matches(".*\\d{3,}.*"))
+                        || String.valueOf(u.getId()).equals(q.replaceFirst("^#", "")))
                 .map(this::toResponse).toList();
     }
 
@@ -85,32 +95,104 @@ public class AdminService {
 
     @Transactional
     public AdminUserResponse createUser(AuthPrincipal admin, CreateUserRequest req) {
-        String email = AuthService.normalizeEmail(req.email());
-        authService.assertEmailAvailable(email, "An account with this email already exists");
         User user = new User();
         user.setFirstName(req.firstName().trim());
         user.setLastName(req.lastName().trim());
-        user.setEmail(email);
+        user.setUsername(identityService.requireUsername(req.username(), req.firstName(), req.lastName(), null));
+        user.setPhone(identityService.requirePhone(req.phone(), null));
+        user.setEmail(identityService.optionalEmail(req.email(), null));
         user.setPasswordHash(passwordEncoder.encode(req.temporaryPassword()));
+        user.setMustChangePassword(true); // the temporary password is replaced at first sign-in
         user.setRole(User.Role.valueOf(req.role()));
         if (user.isPatient()) {
-            if (req.dateOfBirth() == null) throw ApiException.badRequest("Date of birth is required for a patient account");
+            if (req.dateOfBirth() == null) throw ApiException.badField("dateOfBirth", "Date of birth is required for a patient account");
             user.setDateOfBirth(req.dateOfBirth());
             user.setRehabStatus(User.RehabStatus.ASSESSMENT);
             if (req.therapistId() != null) user.setTherapist(requireActiveTherapist(req.therapistId()));
         } else if (req.therapistId() != null) {
             throw ApiException.badRequest("Only patients can be assigned to a therapist");
         }
-        user = userRepository.save(user);
+        // saveAndFlush: a username or phone taken by a concurrent request fails here, inside this
+        // request, and is reported as a field error (GlobalExceptionHandler).
+        user = userRepository.saveAndFlush(user);
         auditService.record(admin, "USER_CREATED", "USER", user.getId(), user.isPatient() ? user : null,
-                "Created " + user.getRole() + " account " + user.getFullName() + " <" + email + ">", null);
+                "Created " + user.getRole() + " account " + user.getFullName() + " (" + user.getUsername() + ")", null);
         if (user.getTherapist() != null) {
             notificationService.notify(user.getTherapist(), NotificationService.PATIENT_ASSIGNED,
                     user.getFullName() + " was assigned to you", null, "/patients/" + user.getId(), "USER", user.getId());
         }
-        // Email the new user their sign-in details (only when mail is configured).
+        // Email the new user their sign-in details (only when they have an email and mail is configured).
         boolean emailed = accountEmailService.sendWelcome(user, req.temporaryPassword());
         return toResponse(user).withWelcomeEmailSent(emailed);
+    }
+
+    /** Edits any account's name, username and contact details. A username change signs the user out. */
+    @Transactional
+    public AdminUserResponse updateUser(AuthPrincipal admin, Long userId, UpdateUserRequest req) {
+        User user = requireUser(userId);
+        Map<String, String> before = identity(user);
+        String username = identityService.requireUsername(req.username(), req.firstName(), req.lastName(), user.getId());
+        boolean usernameChanged = !username.equals(user.getUsername());
+        user.setFirstName(req.firstName().trim());
+        user.setLastName(req.lastName().trim());
+        user.setUsername(username);
+        user.setPhone(identityService.requirePhone(req.phone(), user.getId()));
+        user.setEmail(identityService.optionalEmail(req.email(), user.getId()));
+        Map<String, String> after = identity(user);
+        if (!before.equals(after)) {
+            userRepository.flush();
+            auditService.record(admin, "USER_UPDATED", "USER", user.getId(), user.isPatient() ? user : null,
+                    "Updated account details of " + user.getFullName(), Map.of("before", before, "after", after));
+        }
+        if (usernameChanged && !user.getId().equals(admin.userId())) authService.revokeAllSessions(user.getId());
+        return toResponse(user);
+    }
+
+    /**
+     * Sets a new password for any other account: the one given, or a generated temporary password
+     * returned once in the response. The old password stops working immediately, every session of
+     * the user is signed out, and (by default) they must choose their own password at next sign-in.
+     * The password itself is never stored in the audit log.
+     */
+    @Transactional
+    public ResetPasswordResponse resetPassword(AuthPrincipal admin, Long userId, ResetPasswordRequest req) {
+        User user = requireUser(userId);
+        if (user.getId().equals(admin.userId())) {
+            throw ApiException.conflict("Change your own password in your profile");
+        }
+        boolean generated = req.password() == null || req.password().isBlank();
+        String password = generated ? generateTemporaryPassword() : req.password();
+        boolean mustChange = req.requireChange() == null || req.requireChange();
+        user.changePasswordHash(passwordEncoder.encode(password), mustChange);
+        authService.revokeAllSessions(user.getId());
+        resetCodeRepository.consumeAllForUser(user.getId(), LocalDateTime.now());
+        auditService.record(admin, "PASSWORD_RESET_BY_ADMIN", "USER", user.getId(), user.isPatient() ? user : null,
+                "Reset the password of " + user.getFullName() + "; all their sessions were signed out",
+                details("generated", String.valueOf(generated), "mustChangePassword", String.valueOf(mustChange)));
+        return new ResetPasswordResponse(generated ? password : null, mustChange);
+    }
+
+    /** 12 characters without look-alikes (0/O, 1/l/I), always with letters and digits. */
+    private String generateTemporaryPassword() {
+        String letters = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+        String digits = "23456789";
+        String all = letters + digits;
+        while (true) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 12; i++) sb.append(all.charAt(random.nextInt(all.length())));
+            String pw = sb.toString();
+            if (pw.chars().anyMatch(Character::isLetter) && pw.chars().anyMatch(Character::isDigit)) return pw;
+        }
+    }
+
+    private static Map<String, String> identity(User u) {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("firstName", u.getFirstName());
+        m.put("lastName", u.getLastName());
+        m.put("username", u.getUsername());
+        m.put("phone", Objects.toString(u.getPhone(), ""));
+        m.put("email", Objects.toString(u.getEmail(), ""));
+        return m;
     }
 
     @Transactional
@@ -276,7 +358,7 @@ public class AdminService {
     public List<TherapistOption> activeTherapists(Long exceptId) {
         return userRepository.findByRoleOrderByLastNameAscFirstNameAsc(User.Role.THERAPIST).stream()
                 .filter(t -> t.getStatus() == User.Status.ACTIVE && !t.getId().equals(exceptId))
-                .map(t -> new TherapistOption(t.getId(), t.getFullName(), t.getEmail()))
+                .map(t -> new TherapistOption(t.getId(), t.getFullName(), t.getUsername()))
                 .toList();
     }
 
@@ -293,10 +375,13 @@ public class AdminService {
 
     private AdminUserResponse toResponse(User u) {
         Long patients = u.getRole() == User.Role.THERAPIST ? userRepository.countByTherapistId(u.getId()) : null;
-        return new AdminUserResponse(u.getId(), u.getFirstName(), u.getLastName(), u.getEmail(), u.getRole().name(), u.getStatus().name(),
+        return new AdminUserResponse(u.getId(), u.getUsername(), u.getFirstName(), u.getLastName(), u.getEmail(), u.getPhone(),
+                u.getRole().name(), u.getStatus().name(),
                 u.getTherapist() == null ? null : u.getTherapist().getId(),
                 u.getTherapist() == null ? null : u.getTherapist().getFullName(),
-                patients, u.getRehabStatus() == null ? null : u.getRehabStatus().name(), u.getCreatedAt(), u.getUpdatedAt(), null);
+                patients, u.getRehabStatus() == null ? null : u.getRehabStatus().name(),
+                !PhoneNumbers.isE164(u.getPhone()), u.isMustChangePassword(),
+                u.getCreatedAt(), u.getUpdatedAt(), null);
     }
 
     private AuditEntry toEntry(AuditLog a) {

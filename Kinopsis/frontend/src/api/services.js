@@ -10,8 +10,23 @@ function withoutBlanks(params) {
 }
 
 export const authApi = {
-  login: (email, password) => data(client.post("/auth/login", { email, password })),
+  login: (username, password) => data(client.post("/auth/login", { username, password })),
   logout: (refreshToken) => data(client.post("/auth/logout", { refreshToken })),
+};
+
+/** "Forgot password": a one-time code by SMS or email, then a new password. No sign-in needed. */
+export const recoveryApi = {
+  channels: () => data(client.get("/auth/password-recovery/channels")),
+  request: (username, channel) => data(client.post("/auth/password-recovery/request", { username, channel })),
+  verify: (username, code) => data(client.post("/auth/password-recovery/verify", { username, code })),
+  reset: (resetToken, newPassword) => data(client.post("/auth/password-recovery/reset", { resetToken, newPassword })),
+};
+
+/** Username suggestions and availability (staff only). */
+export const accountsApi = {
+  suggestUsername: (firstName, lastName) => data(client.get("/accounts/usernames/suggest", { params: { firstName, lastName } })),
+  checkUsername: (username, excludeUserId) =>
+    data(client.get("/accounts/usernames/check", { params: withoutBlanks({ username, excludeUserId }) })),
 };
 
 export const profileApi = {
@@ -43,7 +58,7 @@ export const therapistApi = {
 
   // Patients (only the caller's own caseload is ever returned)
   patients: (filters = {}) => data(client.get("/therapist/patients", { params: withoutBlanks(filters) })),
-  linkPatient: (email) => data(client.post("/therapist/patients", { email })),
+  linkPatient: (username) => data(client.post("/therapist/patients", { username })),
   createPatient: (body) => data(client.post("/therapist/patients/new", body)),
   colleagues: () => data(client.get("/therapist/colleagues")),
   transferPatient: (patientId, therapistId, reason) => data(client.put(`/therapist/patients/${patientId}/therapist`, { therapistId, reason })),
@@ -136,6 +151,10 @@ export const adminApi = {
   stats: () => data(client.get("/admin/stats")),
   users: (filters = {}) => data(client.get("/admin/users", { params: withoutBlanks(filters) })),
   createUser: (body) => data(client.post("/admin/users", body)),
+  updateUser: (id, body) => data(client.put(`/admin/users/${id}`, body)),
+  resetPassword: (id, body = {}) => data(client.post(`/admin/users/${id}/password`, body)),
+  deletionPreview: (id) => data(client.get(`/admin/users/${id}/deletion-preview`)),
+  deleteUser: (id, confirmUsername) => data(client.delete(`/admin/users/${id}`, { data: { confirmUsername } })),
   changeRole: (id, role, reason, confirmClinicalHistory = false) => data(client.put(`/admin/users/${id}/role`, { role, reason, confirmClinicalHistory })),
   clinicalRecords: (id) => data(client.get(`/admin/users/${id}/clinical-records`)),
   changeStatus: (id, status, reason) => data(client.put(`/admin/users/${id}/status`, { status, reason })),

@@ -61,6 +61,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/device/**").hasRole("DEVICE")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/therapist/**").hasAnyRole("THERAPIST", "ADMIN")
+                // Username suggestions / availability for the account-creation forms (staff only).
+                .requestMatchers("/api/accounts/**").hasAnyRole("THERAPIST", "ADMIN")
                 // Patient self-service: assessments, performance logging, video suggestions.
                 .requestMatchers("/api/patient/**").hasRole("PATIENT")
                 .requestMatchers(HttpMethod.GET, "/api/devices").hasAnyRole("THERAPIST", "ADMIN")

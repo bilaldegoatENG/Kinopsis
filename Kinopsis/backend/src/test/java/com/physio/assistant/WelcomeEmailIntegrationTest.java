@@ -46,6 +46,8 @@ class WelcomeEmailIntegrationTest {
         u.setFirstName("T");
         u.setLastName("User");
         u.setEmail(email);
+        u.setUsername(TestUsers.usernameFor(u.getEmail()));
+        u.setPhone(TestUsers.phone());
         u.setRole(role);
         u.setPasswordHash(encoder.encode("Secret123"));
         users.save(u);
@@ -56,7 +58,7 @@ class WelcomeEmailIntegrationTest {
 
     private JsonNode createUser(String admin, String email) throws Exception {
         String res = mvc.perform(post("/api/admin/users").header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("firstName", "Nadia", "lastName", "New", "email", email,
+                        .content(json.writeValueAsString(Map.of("phone", TestUsers.phone(), "firstName", "Nadia", "lastName", "New", "email", email,
                                 "temporaryPassword", "Welcome123", "role", "PATIENT", "dateOfBirth", "1985-03-01"))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return json.readTree(res);
@@ -72,7 +74,7 @@ class WelcomeEmailIntegrationTest {
         ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(sent.capture());
         assertThat(sent.getValue().getTo()).containsExactly(email);
-        assertThat(sent.getValue().getText()).contains("Hello Nadia", "Email: " + email, "Temporary password: Welcome123", "/login");
+        assertThat(sent.getValue().getText()).contains("Hello Nadia", "Username: " + created.get("username").asText(), "Temporary password: Welcome123", "/login");
     }
 
     @Test
@@ -88,7 +90,7 @@ class WelcomeEmailIntegrationTest {
     void physiotherapistCreatedPatientIsEmailedToo() throws Exception {
         String therapist = login(User.Role.THERAPIST);
         mvc.perform(post("/api/therapist/patients/new").header("Authorization", "Bearer " + therapist).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("firstName", "Omar", "lastName", "H", "email", "omar-" + UUID.randomUUID() + "@test.local",
+                        .content(json.writeValueAsString(Map.of("phone", TestUsers.phone(), "firstName", "Omar", "lastName", "H", "email", "omar-" + UUID.randomUUID() + "@test.local",
                                 "temporaryPassword", "Temp1234", "dateOfBirth", "1990-01-01"))))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.welcomeEmailSent").value(true));
         verify(mailSender, times(1)).send(any(SimpleMailMessage.class));

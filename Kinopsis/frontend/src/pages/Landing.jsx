@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Brand from "../components/Brand";
 import ThemeToggle from "../components/ThemeToggle";
@@ -40,9 +40,113 @@ const CASELOAD = [
   { name: "Karim D.", plan: "Shoulder abduction", adherence: 41, flag: "2 sessions missed" },
 ];
 
+// Sample session in the hero. Change these numbers to change the demo; it plays one set, shows
+// "Set complete", then starts again from 0.
+const DEMO = {
+  reps: 10,
+  targetDeg: 90, // shoulder height
+  restDeg: 20, // arm by the side
+  holdSeconds: 2,
+  shortReps: [4, 8], // these reps stop below the target and are not counted as correct
+  shortDeg: 72,
+  restMs: 600,
+  moveMs: 900, // raising, and again lowering
+  completeMs: 2500, // how long "Set complete" stays up
+};
+const REP_MS = DEMO.restMs + DEMO.moveMs + DEMO.holdSeconds * 1000 + DEMO.moveMs;
+const SET_MS = DEMO.reps * REP_MS + DEMO.completeMs;
+const PHASES = ["Rest", "Raise", "Hold", "Lower"];
+// Frame shown when animation is off (reduced motion): rep 7, late in the hold.
+const STILL_MS = 6 * REP_MS + DEMO.restMs + DEMO.moveMs + DEMO.holdSeconds * 900;
+
+const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+const correctUpTo = (n) => n - DEMO.shortReps.filter((r) => r <= n).length;
+
+/** Everything the sample session shows at a moment in time, so figure and numbers agree. */
+function demoFrame(ms) {
+  const t = ms % SET_MS;
+  if (t >= DEMO.reps * REP_MS) {
+    const correct = correctUpTo(DEMO.reps);
+    return { done: true, angle: DEMO.restDeg, phase: -1, hold: 0, completed: DEMO.reps, correct, short: false,
+      message: `Set complete: ${correct} of ${DEMO.reps} reps correct.` };
+  }
+  const index = Math.floor(t / REP_MS);
+  const rep = index + 1;
+  const short = DEMO.shortReps.includes(rep);
+  const peak = short ? DEMO.shortDeg : DEMO.targetDeg;
+  const holdMs = DEMO.holdSeconds * 1000;
+  let local = t - index * REP_MS;
+  const base = { done: false, completed: index, correct: correctUpTo(index), short };
+
+  if (local < DEMO.restMs) {
+    return { ...base, phase: 0, angle: DEMO.restDeg, hold: 0, message: "Arm by your side. Get ready." };
+  }
+  local -= DEMO.restMs;
+  if (local < DEMO.moveMs) {
+    const angle = DEMO.restDeg + (peak - DEMO.restDeg) * ease(local / DEMO.moveMs);
+    return { ...base, phase: 1, angle, hold: 0, message: "Lift to shoulder height." };
+  }
+  local -= DEMO.moveMs;
+  const correction = "Raise a little higher, to shoulder height.";
+  if (local < holdMs) {
+    return { ...base, phase: 2, angle: peak, hold: local / 1000, message: short ? correction : "Hold it there." };
+  }
+  local -= holdMs;
+  const angle = peak - (peak - DEMO.restDeg) * ease(Math.min(local / DEMO.moveMs, 1));
+  return { ...base, phase: 3, angle, hold: DEMO.holdSeconds, message: short ? correction : "Now lower slowly." };
+}
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Demo clock in ms. Runs only while the frame is on screen and the tab is visible. */
+function useDemoClock() {
+  const ref = useRef(null);
+  const [ms, setMs] = useState(() => (prefersReducedMotion() ? STILL_MS : 0));
+
+  useEffect(() => {
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") return undefined;
+    let raf = 0;
+    let last = null;
+    let elapsed = 0;
+    const tick = (now) => {
+      // Cap the step so a long pause (hidden tab) resumes where it left off.
+      if (last !== null) elapsed += Math.min(now - last, 100);
+      last = now;
+      setMs(elapsed);
+      raf = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (raf) return;
+      last = null;
+      raf = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    let observer = null;
+    if (typeof IntersectionObserver === "function" && ref.current) {
+      observer = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()));
+      observer.observe(ref.current);
+    } else {
+      start();
+    }
+    return () => {
+      stop();
+      observer?.disconnect();
+    };
+  }, []);
+
+  return [ms, ref];
+}
+
 function SessionFrame() {
+  const [ms, ref] = useDemoClock();
+  const f = demoFrame(ms);
+  const tone = f.done ? "done" : f.short && f.phase >= 2 ? "warn" : "";
   return (
-    <figure className="app-frame" aria-label="A live Kinopsis session counting shoulder abduction repetitions">
+    <figure ref={ref} className="app-frame" aria-label="A live Kinopsis session counting shoulder abduction repetitions">
       <div className="app-frame-bar">
         <span className="dots" aria-hidden="true"><i /><i /><i /></span>
         <span className="app-frame-title">Shoulder abduction · Set 2 of 3</span>
@@ -63,7 +167,8 @@ function SessionFrame() {
               <line x1="180" y1="118" x2="168" y2="198" />
               <line x1="200" y1="185" x2="184" y2="262" />
               <line x1="200" y1="185" x2="216" y2="262" />
-              <g className="arm">
+              {/* Drawn horizontal (90°); rotated down to the current angle. */}
+              <g className="arm" style={{ transform: `rotate(${DEMO.targetDeg - f.angle}deg)` }}>
                 <line x1="220" y1="118" x2="305" y2="118" />
                 <circle cx="262" cy="118" r="4.5" />
                 <circle cx="305" cy="118" r="4.5" />
@@ -81,19 +186,19 @@ function SessionFrame() {
           </svg>
           <div className="mock-hud">
             <span className="hud-chip"><span className="status-dot ok" /> Tracking</span>
-            <span className="hud-chip hud-reps">7 / 10</span>
+            <span className="hud-chip hud-reps">{f.completed} / {DEMO.reps}</span>
           </div>
-          <div className="mock-bubble">Lift to shoulder height, then lower slowly.</div>
+          <div className={`mock-bubble ${tone}`}>{f.message}</div>
         </div>
         <div className="mock-side">
           <div className="phase-track" aria-hidden="true">
-            <span>Rest</span><span>Raise</span><span className="on">Hold</span><span>Lower</span>
+            {PHASES.map((p, i) => <span key={p} className={i === f.phase ? "on" : undefined}>{p}</span>)}
           </div>
           <dl className="mock-metrics">
-            <div><dt>Arm angle</dt><dd>88°</dd></div>
-            <div><dt>Target</dt><dd>90°</dd></div>
-            <div><dt>Hold</dt><dd>2.0 s</dd></div>
-            <div><dt>Correct reps</dt><dd>6 of 7</dd></div>
+            <div><dt>Arm angle</dt><dd>{Math.round(f.angle)}°</dd></div>
+            <div><dt>Target</dt><dd>{DEMO.targetDeg}°</dd></div>
+            <div><dt>Hold</dt><dd>{f.hold.toFixed(1)} s</dd></div>
+            <div><dt>Correct reps</dt><dd>{f.completed ? `${f.correct} of ${f.completed}` : "–"}</dd></div>
           </dl>
         </div>
       </div>
@@ -129,6 +234,21 @@ function CaseloadFrame() {
 }
 
 export default function Landing() {
+  // "How it works" starts folded away; the hero button and the nav link open it.
+  const [howOpen, setHowOpen] = useState(false);
+  const howRef = useRef(null);
+
+  function openHow(e) {
+    e?.preventDefault();
+    setHowOpen(true);
+    // After the panel is in the layout, bring it into view and move focus to its heading.
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      howRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      howRef.current?.querySelector("h2")?.focus({ preventScroll: true });
+    });
+  }
+
   useEffect(() => {
     const previous = document.title;
     document.title = "Kinopsis: home physiotherapy with live form feedback";
@@ -146,7 +266,7 @@ export default function Landing() {
             <Brand />
           </Link>
           <nav className="lp-links" aria-label="Sections">
-            <a href="#how">How it works</a>
+            <a href="#how" onClick={openHow}>How it works</a>
             <a href="#therapists">For physiotherapists</a>
             <a href="#home">At home</a>
           </nav>
@@ -168,8 +288,11 @@ export default function Landing() {
                 Your physiotherapist sees the results and adjusts your program.
               </p>
               <div className="lp-cta">
-                <Link to="/login" className="btn lg">Sign in</Link>
-                <a href="#how" className="btn lg secondary">See how it works</a>
+                <button type="button" className="btn lg secondary lp-how-toggle" aria-expanded={howOpen} aria-controls="how-panel"
+                  onClick={() => (howOpen ? setHowOpen(false) : openHow())}>
+                  {howOpen ? "Hide how it works" : "See how it works"}
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
               </div>
               <p className="fact">Pose tracking runs on your own device. Camera video is never uploaded.</p>
             </div>
@@ -177,9 +300,11 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="how" className="lp-section">
+        <section id="how" ref={howRef} className={`lp-collapse ${howOpen ? "open" : ""}`} aria-labelledby="how-title">
+          <div id="how-panel" className="lp-collapse-inner" inert={!howOpen}>
+          <div className="lp-section">
           <div className="wrap">
-            <h2>How a program runs</h2>
+            <h2 id="how-title" tabIndex={-1}>How a program runs</h2>
             <p className="lead narrow">Three stages, the same for every patient, with your physiotherapist in charge of each one.</p>
             <ol className="lp-steps">
               {STEPS.map((s) => (
@@ -193,6 +318,8 @@ export default function Landing() {
             <p className="lp-exercises">
               Tracked exercises today: <strong>shoulder abduction</strong>, <strong>seated knee extension</strong> and <strong>mini squat</strong>.
             </p>
+          </div>
+          </div>
           </div>
         </section>
 
@@ -229,10 +356,7 @@ export default function Landing() {
         <section className="lp-close">
           <div className="wrap">
             <p className="close-type">Your program, coached rep by rep.</p>
-            <div className="lp-cta center-cta">
-              <Link to="/login" className="btn lg">Sign in</Link>
-            </div>
-            <p className="close-note">No account yet? Ask your clinic to set one up for you.</p>
+            <p className="close-note">Already have an account? Use <strong>Sign in</strong> at the top of the page. No account yet? Ask your clinic to set one up for you.</p>
           </div>
         </section>
       </main>

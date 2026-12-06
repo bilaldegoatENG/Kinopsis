@@ -2,7 +2,9 @@ package com.physio.assistant.controller;
 
 import com.physio.assistant.dto.AuthDtos.*;
 import com.physio.assistant.exception.ApiException;
+import com.physio.assistant.security.ClientIp;
 import com.physio.assistant.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -28,8 +30,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request, ClientIp.of(http));
     }
 
     @PostMapping("/refresh")

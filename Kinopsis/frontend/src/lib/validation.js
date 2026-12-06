@@ -7,14 +7,31 @@ export function passwordError(pw) {
   return null;
 }
 
-// Mirrors the backend rules in AuthDtos.RegisterRequest so users see problems before submitting.
-export function validateRegistration(f) {
-  const v = {};
-  if (!f.firstName.trim()) v.firstName = "First name is required";
-  if (!f.lastName.trim()) v.lastName = "Last name is required";
-  if (!EMAIL_RE.test(f.email.trim())) v.email = "Enter a valid email address";
-  const pw = passwordError(f.password);
-  if (pw) v.password = pw;
-  if (f.confirm !== f.password) v.confirm = "Passwords do not match";
-  return v;
+/** Username rule shared with the backend (UsernameRules): 3-50 of a-z, 0-9 and . _ - between them. */
+export const USERNAME_RE = /^[a-z0-9](?:[a-z0-9]|[._-](?=[a-z0-9]))*$/;
+
+export function usernameError(raw) {
+  const u = (raw || "").trim().toLowerCase();
+  if (!u) return "Enter a username";
+  if (u.length < 3 || u.length > 50 || !USERNAME_RE.test(u)) {
+    return "Use 3-50 lowercase letters, numbers, and . _ - (not at the start or end, not two in a row)";
+  }
+  return null;
+}
+
+/**
+ * Light check before submitting; the server does the real validation (per country, stored as
+ * +<country><number>). Accepts digits with spaces, dashes, brackets and an optional leading +.
+ */
+export function phoneError(raw) {
+  const p = (raw || "").trim();
+  if (!p) return "Enter a phone number";
+  if (!/^\+?[\d\s().-]{6,20}$/.test(p) || p.replace(/\D/g, "").length < 6) return "Enter a valid phone number";
+  return null;
+}
+
+/** Optional email: empty is fine, otherwise it must look like an address. */
+export function optionalEmailError(raw) {
+  const e = (raw || "").trim();
+  return e && !EMAIL_RE.test(e) ? "Enter a valid email address, or leave it empty" : null;
 }

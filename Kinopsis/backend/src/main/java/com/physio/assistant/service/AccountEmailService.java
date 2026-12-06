@@ -10,7 +10,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 /**
- * Emails a new user their sign-in details (email and temporary password) when an administrator
+ * Emails a new user their sign-in details (username and temporary password) when an administrator
  * or physiotherapist creates their account.
  *
  * Sending is optional: it only happens when SMTP is configured (MAIL_HOST etc., see
@@ -34,35 +34,61 @@ public class AccountEmailService {
         this.signInUrl = publicUrl.replaceAll("/+$", "") + "/login";
     }
 
-    /** @return true if the email was handed to the mail server */
+    /** Whether SMTP is configured, i.e. whether emails can be sent at all. */
+    public boolean isAvailable() {
+        return mailSender.getIfAvailable() != null;
+    }
+
+    /** @return true if the email was handed to the mail server (false: no address, no SMTP, or failure) */
     public boolean sendWelcome(User user, String temporaryPassword) {
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (sender == null) {
-            log.info("Welcome email for {} not sent: mail is not configured.", user.getEmail());
-            return false;
-        }
-        SimpleMailMessage message = new SimpleMailMessage();
-        if (!from.isBlank()) message.setFrom(from);
-        message.setTo(user.getEmail());
-        message.setSubject("Your Kinopsis account");
-        message.setText(String.join("\n",
+        if (user.getEmail() == null) return false;
+        return send(user.getEmail(), "Your Kinopsis account", String.join("\n",
                 "Hello " + user.getFirstName() + ",",
                 "",
                 "Your Kinopsis account has been created.",
                 "",
                 "Sign in at: " + signInUrl,
-                "Email: " + user.getEmail(),
+                "Username: " + user.getUsername(),
                 "Temporary password: " + temporaryPassword,
                 "",
-                "Please change your password after signing in (Profile > Change password).",
+                "You will be asked to choose your own password when you first sign in.",
                 "If you did not expect this email, contact your clinic.",
                 "",
-                "Kinopsis"));
+                "Kinopsis"), "Welcome email for user #" + user.getId());
+    }
+
+    /** One-time password recovery code. @return true if handed to the mail server */
+    public boolean sendRecoveryCode(User user, String code, int validMinutes) {
+        if (user.getEmail() == null) return false;
+        return send(user.getEmail(), "Your Kinopsis verification code", String.join("\n",
+                "Hello " + user.getFirstName() + ",",
+                "",
+                "Your Kinopsis verification code is: " + code,
+                "",
+                "It expires in " + validMinutes + " minutes and can be used once.",
+                "If you did not ask to reset your password, ignore this email: your password has not changed.",
+                "Never share this code. Kinopsis staff will never ask you for it.",
+                "",
+                "Kinopsis"), "Recovery code email for user #" + user.getId());
+    }
+
+    private boolean send(String to, String subject, String text, String what) {
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender == null) {
+            log.info("{} not sent: mail is not configured.", what);
+            return false;
+        }
+        SimpleMailMessage message = new SimpleMailMessage();
+        if (!from.isBlank()) message.setFrom(from);
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(text);
         try {
             sender.send(message);
             return true;
         } catch (RuntimeException e) {
-            log.warn("Welcome email for {} could not be sent: {}", user.getEmail(), e.getMessage());
+            // Logged by user ID only: no email addresses or codes in the log.
+            log.warn("{} could not be sent: {}", what, e.getMessage());
             return false;
         }
     }

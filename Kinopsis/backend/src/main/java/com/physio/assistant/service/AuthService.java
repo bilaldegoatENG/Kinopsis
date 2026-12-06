@@ -7,6 +7,7 @@ import com.physio.assistant.exception.ApiException;
 import com.physio.assistant.repository.RefreshTokenRepository;
 import com.physio.assistant.repository.UserRepository;
 import com.physio.assistant.security.JwtService;
+import com.physio.assistant.security.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -31,6 +33,10 @@ public class AuthService {
     private final JwtService jwtService;
     private final int refreshTokenDays;
     private final SecureRandom random = new SecureRandom();
+    private final RateLimiter failedLoginsByAccount = new RateLimiter(10, Duration.ofMinutes(15));
+    private final RateLimiter failedLoginsByIp = new RateLimiter(50, Duration.ofMinutes(15));
+    /** Compared against when the username is unknown, so both cases cost one BCrypt check. */
+    private final String dummyHash;
 
     public AuthService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder, JwtService jwtService,
@@ -40,10 +46,12 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokenDays = refreshTokenDays;
+        this.dummyHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
     public static String normalizeEmail(String email) {
-        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+        if (email == null || email.isBlank()) return null;
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -78,16 +86,37 @@ public class AuthService {
         }
     }
 
+    /**
+     * Signs in with username + password. Every failure gives the same message, takes about the same
+     * time (a password hash is checked even for unknown usernames) and counts towards the limits
+     * below, so the response never tells whether a username exists.
+     *
+     * Limits: 10 failed attempts per username and 50 per IP address within 15 minutes, after which
+     * further attempts are refused (429) until the window passes.
+     */
     @Transactional
-    public AuthResponse login(LoginRequest req) {
-        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(req.email()))
-                .orElseThrow(() -> ApiException.unauthorized("Invalid email or password"));
-        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
-            throw ApiException.unauthorized("Invalid email or password");
+    public AuthResponse login(LoginRequest req, String clientIp) {
+        boolean byUsername = req.username() != null && !req.username().isBlank();
+        String identifier = byUsername ? UsernameRules.normalize(req.username()) : normalizeEmail(req.email());
+        if (identifier == null || identifier.isBlank()) throw ApiException.badField("username", "Enter your username");
+        String userKey = "u:" + identifier;
+        String ipKey = "ip:" + clientIp;
+        if (!failedLoginsByAccount.allowed(userKey) || !failedLoginsByIp.allowed(ipKey)) {
+            throw ApiException.tooManyRequests("Too many sign-in attempts. Wait 15 minutes and try again, or reset your password.");
+        }
+        // Older clients (the kiosk sync agent) still sign in with the email address.
+        User user = (byUsername ? userRepository.findByUsername(identifier) : userRepository.findByEmailIgnoreCase(identifier))
+                .orElse(null);
+        boolean passwordOk = passwordEncoder.matches(req.password(), user == null ? dummyHash : user.getPasswordHash());
+        if (user == null || !passwordOk) {
+            failedLoginsByAccount.record(userKey);
+            failedLoginsByIp.record(ipKey);
+            throw ApiException.unauthorized("Invalid username or password");
         }
         if (user.getStatus() != User.Status.ACTIVE) {
             throw ApiException.forbidden("This account has been disabled");
         }
+        failedLoginsByAccount.reset(userKey);
         return issueTokens(user);
     }
 
@@ -125,8 +154,9 @@ public class AuthService {
         refreshTokenRepository.revokeAllForUser(userId, LocalDateTime.now());
     }
 
-    private AuthResponse issueTokens(User user) {
-        String token = jwtService.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
+    /** A new access + refresh token pair for the user (after sign-in, or to keep the current device signed in). */
+    public AuthResponse issueTokens(User user) {
+        String token = jwtService.generateAccessToken(user.getId(), user.getRole().name());
 
         byte[] raw = new byte[32];
         random.nextBytes(raw);
@@ -141,7 +171,8 @@ public class AuthService {
     }
 
     public static UserSummary toSummary(User user) {
-        return new UserSummary(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(), user.getRole().name());
+        return new UserSummary(user.getId(), user.getUsername(), user.getFirstName(), user.getLastName(), user.getEmail(),
+                user.getRole().name(), user.isMustChangePassword());
     }
 
     static String sha256(String value) {

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
 
@@ -18,6 +19,7 @@ public class JwtService {
 
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
     private static final int MIN_SECRET_BYTES = 32; // HS256 requires a >= 256-bit key
+    private static final String ISSUED_AT_MILLIS = "iatMs";
 
     private final SecretKey key;
     private final long accessTokenMillis;
@@ -41,13 +43,17 @@ public class JwtService {
         return accessTokenMillis / 1000;
     }
 
-    public String generateAccessToken(Long userId, String email, String role) {
+    /** The subject is the user ID: usernames and emails can change, the ID cannot. */
+    public String generateAccessToken(Long userId, String role) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessTokenMillis);
         return Jwts.builder()
-                .subject(email)
+                .subject(String.valueOf(userId))
                 .claim("userId", userId)
                 .claim("role", role)
+                // "iat" is whole seconds; this keeps the millisecond so a token issued just before a
+                // password change in the same second is still rejected (TokenAuthenticator).
+                .claim(ISSUED_AT_MILLIS, now.getTime())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)
@@ -58,20 +64,20 @@ public class JwtService {
         return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
     }
 
-    /** Returns the principal for a valid, unexpired token; empty for anything else. */
-    public Optional<AuthPrincipal> authenticate(String token) {
+    /** A token whose signature and expiry are valid. Account state is checked by TokenAuthenticator. */
+    public record VerifiedToken(long userId, Instant issuedAt) {}
+
+    public Optional<VerifiedToken> verify(String token) {
         try {
             Claims claims = parseClaims(token);
             Number userId = claims.get("userId", Number.class);
-            String role = claims.get("role", String.class);
-            if (userId == null || role == null) return Optional.empty();
-            return Optional.of(new AuthPrincipal(userId.longValue(), claims.getSubject(), role));
+            Date issuedAt = claims.getIssuedAt();
+            if (userId == null || issuedAt == null) return Optional.empty();
+            Number millis = claims.get(ISSUED_AT_MILLIS, Number.class);
+            Instant issued = millis != null ? Instant.ofEpochMilli(millis.longValue()) : issuedAt.toInstant();
+            return Optional.of(new VerifiedToken(userId.longValue(), issued));
         } catch (Exception e) {
             return Optional.empty();
         }
-    }
-
-    public boolean isValid(String token) {
-        return authenticate(token).isPresent();
     }
 }

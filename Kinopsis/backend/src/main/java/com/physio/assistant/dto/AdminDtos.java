@@ -10,31 +10,70 @@ import java.util.Map;
 public class AdminDtos {
 
     public record AdminUserResponse(
-            Long id, String firstName, String lastName, String email, String role, String status,
+            Long id, String username, String firstName, String lastName, String email, String phone, String role, String status,
             Long therapistId, String therapistName, Long patientCount, String rehabStatus,
+            /** True when the account still needs a phone number, or the stored one is not in E.164 form (older records). */
+            boolean phoneNeedsUpdate, boolean mustChangePassword,
             LocalDateTime createdAt, LocalDateTime updatedAt,
             /** Only on account creation: whether the sign-in details were emailed to the user. */
             Boolean welcomeEmailSent
     ) {
         public AdminUserResponse withWelcomeEmailSent(boolean sent) {
-            return new AdminUserResponse(id, firstName, lastName, email, role, status, therapistId, therapistName,
-                    patientCount, rehabStatus, createdAt, updatedAt, sent);
+            return new AdminUserResponse(id, username, firstName, lastName, email, phone, role, status, therapistId, therapistName,
+                    patientCount, rehabStatus, phoneNeedsUpdate, mustChangePassword, createdAt, updatedAt, sent);
         }
     }
 
     public record CreateUserRequest(
             @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
             @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
-            @Email(message = "Enter a valid email address") @NotBlank(message = "Email is required") @Size(max = 255) String email,
+            /** The suggested or edited username; generated from the name when omitted. */
+            @Size(max = 50) String username,
+            /** Required; any common format, stored as E.164. */
+            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
+            /** Optional. */
+            @Size(max = 255) String email,
             @NotBlank(message = "A temporary password is required")
             @Size(min = 8, max = 72, message = "Password must be 8-72 characters")
-            @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).+$", message = "Password must contain at least one letter and one number")
+            @Pattern(regexp = AuthDtos.PASSWORD_RULE, message = AuthDtos.PASSWORD_MESSAGE)
             String temporaryPassword,
             @NotBlank @Pattern(regexp = "PATIENT|THERAPIST|ADMIN", message = "role must be PATIENT, THERAPIST or ADMIN") String role,
             /** Optional: assign a new patient to this therapist straight away. */
             Long therapistId,
             /** Required for patients (checked in AdminService), ignored for staff accounts. */
             @Past(message = "Date of birth must be in the past") LocalDate dateOfBirth
+    ) {}
+
+    /** An administrator edits any account's identity and contact details. */
+    public record UpdateUserRequest(
+            @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
+            @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
+            @NotBlank(message = "Username is required") @Size(max = 50) String username,
+            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
+            @Size(max = 255) String email
+    ) {}
+
+    /** password null: the server generates a temporary one and returns it once. */
+    public record ResetPasswordRequest(
+            @Size(min = 8, max = 72, message = "Password must be 8-72 characters")
+            @Pattern(regexp = AuthDtos.PASSWORD_RULE, message = AuthDtos.PASSWORD_MESSAGE)
+            String password,
+            /** Default true: the user must choose their own password at next sign-in. */
+            Boolean requireChange
+    ) {}
+
+    /** temporaryPassword is only present when the server generated it; it is never stored or logged. */
+    public record ResetPasswordResponse(String temporaryPassword, boolean mustChangePassword) {}
+
+    /** What a permanent deletion would remove, and why it may be refused. */
+    public record DeletionPreview(
+            Long id, String username, String fullName, String role,
+            long assessments, long prescriptions, long sessions, long performances, long reports, long notes, long videos,
+            long assignedPatients, List<String> blockers
+    ) {}
+
+    public record DeleteUserRequest(
+            @NotBlank(message = "Type the username to confirm") @Size(max = 50) String confirmUsername
     ) {}
 
     public record ChangeRoleRequest(
@@ -50,7 +89,7 @@ public class AdminDtos {
     }
 
     /** A physiotherapist a patient can be transferred to. */
-    public record TherapistOption(Long id, String name, String email) {}
+    public record TherapistOption(Long id, String name, String username) {}
 
     public record ChangeStatusRequest(
             @NotBlank @Pattern(regexp = "ACTIVE|DISABLED", message = "status must be ACTIVE or DISABLED") String status,

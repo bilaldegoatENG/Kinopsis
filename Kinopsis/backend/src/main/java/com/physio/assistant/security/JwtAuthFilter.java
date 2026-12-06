@@ -1,7 +1,5 @@
 package com.physio.assistant.security;
 
-import com.physio.assistant.entity.User;
-import com.physio.assistant.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,21 +16,22 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Authenticates requests that carry a bearer access token.
+ * Authenticates requests that carry a bearer access token (see TokenAuthenticator for what is
+ * checked against the database on every request).
  *
- * The token's signature proves who the caller is, but the role and account status are read
- * from the database on every request. A role change or a deactivated account therefore
- * takes effect immediately instead of when the access token expires.
+ * An account whose password was set by an administrator or physiotherapist must choose its own
+ * before doing anything else: until then only reading the profile, changing the password and
+ * signing out are allowed. The rule is enforced here, not only in the app's screens.
  */
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    private final JwtService jwtService;
-    private final UserRepository userRepository;
+    public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
 
-    public JwtAuthFilter(JwtService jwtService, UserRepository userRepository) {
-        this.jwtService = jwtService;
-        this.userRepository = userRepository;
+    private final TokenAuthenticator tokenAuthenticator;
+
+    public JwtAuthFilter(TokenAuthenticator tokenAuthenticator) {
+        this.tokenAuthenticator = tokenAuthenticator;
     }
 
     @Override
@@ -44,25 +43,32 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            jwtService.authenticate(header.substring(7))
-                    .flatMap(this::withCurrentAccountState)
-                    .ifPresent(principal -> {
-                        var authToken = new UsernamePasswordAuthenticationToken(
-                                principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + principal.role())));
-                        SecurityContextHolder.getContext().setAuthentication(authToken);
-                    });
-            // An invalid/expired token (or a disabled account) is simply not attached to the
-            // security context; the request continues unauthenticated and SecurityConfig
+            Optional<TokenAuthenticator.Account> account = tokenAuthenticator.authenticate(header.substring(7));
+            if (account.isPresent()) {
+                AuthPrincipal principal = account.get().principal();
+                if (account.get().mustChangePassword() && !allowedBeforePasswordChange(request)) {
+                    JsonErrorWriter.write(request, response, HttpServletResponse.SC_FORBIDDEN, PASSWORD_CHANGE_REQUIRED,
+                            "Choose a new password before continuing.");
+                    return;
+                }
+                var authToken = new UsernamePasswordAuthenticationToken(
+                        principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + principal.role())));
+                SecurityContextHolder.getContext().setAuthentication(authToken);
+            }
+            // An invalid/expired token (or a disabled or deleted account) is simply not attached to
+            // the security context; the request continues unauthenticated and SecurityConfig
             // rejects it with 401 where authentication is required. Public endpoints such as
             // /api/auth/login keep working with a stale header present.
         }
         filterChain.doFilter(request, response);
     }
 
-    /** Empty when the account no longer exists or is disabled; otherwise the principal with the stored role. */
-    private Optional<AuthPrincipal> withCurrentAccountState(AuthPrincipal fromToken) {
-        return userRepository.findById(fromToken.userId())
-                .filter(user -> user.getStatus() == User.Status.ACTIVE)
-                .map(user -> new AuthPrincipal(user.getId(), user.getEmail(), user.getRole().name()));
+    private static boolean allowedBeforePasswordChange(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String method = request.getMethod();
+        return path.startsWith("/api/auth/")
+                || ("GET".equals(method) && path.equals("/api/users/me"))
+                || ("PUT".equals(method) && path.equals("/api/users/me/password"))
+                || "OPTIONS".equals(method);
     }
 }

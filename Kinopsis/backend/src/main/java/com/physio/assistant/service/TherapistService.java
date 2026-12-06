@@ -42,6 +42,7 @@ public class TherapistService {
     private final AccountEmailService accountEmailService;
     private final AuditService auditService;
     private final NotificationService notificationService;
+    private final AccountIdentityService identityService;
 
     public TherapistService(UserRepository userRepository, ExerciseAssignmentRepository assignmentRepository,
                             SessionRepository sessionRepository, TherapistNoteRepository noteRepository,
@@ -49,7 +50,7 @@ public class TherapistService {
                             ProgressService progressService, AuthService authService,
                             PatientAccessPolicy accessPolicy, PasswordEncoder passwordEncoder,
                             AuditService auditService, NotificationService notificationService,
-                            AccountEmailService accountEmailService) {
+                            AccountEmailService accountEmailService, AccountIdentityService identityService) {
         this.userRepository = userRepository;
         this.assignmentRepository = assignmentRepository;
         this.sessionRepository = sessionRepository;
@@ -63,6 +64,7 @@ public class TherapistService {
         this.auditService = auditService;
         this.notificationService = notificationService;
         this.accountEmailService = accountEmailService;
+        this.identityService = identityService;
     }
 
     // ---------------------------------------------------------------- caseload & profiles
@@ -84,12 +86,21 @@ public class TherapistService {
                 .toList();
     }
 
-    /** Links an existing, unlinked PATIENT account (found by email) to this physiotherapist. */
+    /**
+     * Links an existing, unlinked PATIENT account to this physiotherapist, found by username
+     * (older clients such as the kiosk sync agent may still send the email address).
+     */
     @Transactional
     public PatientSummary linkPatient(AuthPrincipal therapist, LinkPatientRequest request) {
-        User patient = userRepository.findByEmailIgnoreCase(AuthService.normalizeEmail(request.email()))
+        boolean byUsername = request.username() != null && !request.username().isBlank();
+        if (!byUsername && (request.email() == null || request.email().isBlank())) {
+            throw ApiException.badField("username", "Enter the patient's username");
+        }
+        User patient = (byUsername
+                ? userRepository.findByUsername(UsernameRules.normalize(request.username()))
+                : userRepository.findByEmailIgnoreCase(AuthService.normalizeEmail(request.email())))
                 .filter(User::isPatient)
-                .orElseThrow(() -> ApiException.notFound("No patient account with that email"));
+                .orElseThrow(() -> ApiException.notFound("No patient account with that username"));
         if (patient.getTherapist() != null && !patient.getTherapist().getId().equals(therapist.userId())) {
             throw ApiException.conflict("This patient is already linked to another therapist");
         }
@@ -99,26 +110,26 @@ public class TherapistService {
         return toSummary(patient);
     }
 
-    /** Creates a new patient account linked to this physiotherapist. The patient signs in with the temporary password. */
+    /** Creates a new patient account linked to this physiotherapist (same rules as admin-created accounts). */
     @Transactional
     public PatientSummary createPatient(AuthPrincipal therapist, CreatePatientRequest request) {
-        String email = AuthService.normalizeEmail(request.email());
-        authService.assertEmailAvailable(email, "An account with this email already exists. Use \"Link existing patient\" instead.");
         User patient = new User();
         patient.setFirstName(request.firstName().trim());
         patient.setLastName(request.lastName().trim());
-        patient.setEmail(email);
+        patient.setUsername(identityService.requireUsername(request.username(), request.firstName(), request.lastName(), null));
+        patient.setPhone(identityService.requirePhone(request.phone(), null));
+        patient.setEmail(identityService.optionalEmail(request.email(), null));
         patient.setPasswordHash(passwordEncoder.encode(request.temporaryPassword()));
+        patient.setMustChangePassword(true);
         patient.setRole(User.Role.PATIENT);
         patient.setTherapist(userRepository.getReferenceById(therapist.userId()));
-        patient.setPhone(blankToNull(request.phone()));
         patient.setDateOfBirth(request.dateOfBirth());
         patient.setPrimaryCondition(blankToNull(request.primaryCondition()));
         patient.setRehabStatus(request.rehabStatus() == null
                 ? User.RehabStatus.ASSESSMENT : User.RehabStatus.valueOf(request.rehabStatus()));
-        patient = userRepository.save(patient);
+        patient = userRepository.saveAndFlush(patient);
         auditService.record(therapist, "PATIENT_CREATED", "USER", patient.getId(), patient,
-                "Created patient account " + patient.getFullName(), null);
+                "Created patient account " + patient.getFullName() + " (" + patient.getUsername() + ")", null);
         boolean emailed = accountEmailService.sendWelcome(patient, request.temporaryPassword());
         return toSummary(patient).withWelcomeEmailSent(emailed);
     }
@@ -128,16 +139,40 @@ public class TherapistService {
         return toSummary(accessPolicy.requireAccessiblePatient(therapist, patientId));
     }
 
+    /**
+     * The treating physiotherapist or an administrator edits a patient's profile, including their
+     * contact details. Every change is audited with the previous and new values.
+     */
     @Transactional
     public PatientSummary updatePatient(AuthPrincipal therapist, Long patientId, UpdatePatientRequest request) {
         User patient = accessPolicy.requireAccessiblePatient(therapist, patientId);
+        java.util.Map<String, String> before = profileSnapshot(patient);
         patient.setFirstName(request.firstName().trim());
         patient.setLastName(request.lastName().trim());
-        patient.setPhone(blankToNull(request.phone()));
+        patient.setPhone(identityService.requirePhone(request.phone(), patient.getId()));
+        patient.setEmail(identityService.optionalEmail(request.email(), patient.getId()));
         patient.setDateOfBirth(request.dateOfBirth());
         patient.setPrimaryCondition(blankToNull(request.primaryCondition()));
         patient.setRehabStatus(User.RehabStatus.valueOf(request.rehabStatus()));
+        java.util.Map<String, String> after = profileSnapshot(patient);
+        if (!before.equals(after)) {
+            userRepository.flush();
+            auditService.record(therapist, "PATIENT_UPDATED", "USER", patient.getId(), patient,
+                    "Updated the profile of " + patient.getFullName(), java.util.Map.of("before", before, "after", after));
+        }
         return toSummary(patient);
+    }
+
+    private static java.util.Map<String, String> profileSnapshot(User p) {
+        java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+        m.put("firstName", p.getFirstName());
+        m.put("lastName", p.getLastName());
+        m.put("phone", java.util.Objects.toString(p.getPhone(), ""));
+        m.put("email", java.util.Objects.toString(p.getEmail(), ""));
+        m.put("dateOfBirth", java.util.Objects.toString(p.getDateOfBirth(), ""));
+        m.put("primaryCondition", java.util.Objects.toString(p.getPrimaryCondition(), ""));
+        m.put("rehabStatus", p.getRehabStatus() == null ? "" : p.getRehabStatus().name());
+        return m;
     }
 
     /** Deactivating signs the patient out everywhere; they cannot sign in again until reactivated. */
@@ -348,7 +383,7 @@ public class TherapistService {
         var lastSessionAt = sessionRepository.findFirstByUserIdOrderByStartedAtDesc(patient.getId())
                 .map(Session::getStartedAt).orElse(null);
         return new PatientSummary(
-                patient.getId(), patient.getFirstName(), patient.getLastName(), patient.getEmail(),
+                patient.getId(), patient.getUsername(), patient.getFirstName(), patient.getLastName(), patient.getEmail(),
                 activePrescriptions, lastSessionAt,
                 patient.getStatus().name(),
                 patient.getRehabStatus() == null ? null : patient.getRehabStatus().name(),
@@ -368,7 +403,8 @@ public class TherapistService {
         return patient.getFirstName().toLowerCase(Locale.ROOT).contains(query)
                 || patient.getLastName().toLowerCase(Locale.ROOT).contains(query)
                 || patient.getFullName().toLowerCase(Locale.ROOT).contains(query)
-                || patient.getEmail().toLowerCase(Locale.ROOT).contains(query)
+                || patient.getUsername().contains(query)
+                || (patient.getEmail() != null && patient.getEmail().toLowerCase(Locale.ROOT).contains(query))
                 || String.valueOf(patient.getId()).equals(query.replaceFirst("^#", ""));
     }
 

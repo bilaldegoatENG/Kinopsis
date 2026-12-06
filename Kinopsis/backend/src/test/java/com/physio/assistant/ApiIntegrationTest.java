@@ -53,6 +53,8 @@ class ApiIntegrationTest {
         u.setFirstName("Ada");
         u.setLastName("Lovelace");
         u.setEmail(email);
+        u.setUsername(TestUsers.usernameFor(u.getEmail()));
+        u.setPhone(TestUsers.phone());
         u.setRole(User.Role.PATIENT);
         u.setRehabStatus(User.RehabStatus.ASSESSMENT);
         u.setPasswordHash(passwordEncoder.encode("Secret123"));
@@ -88,6 +90,8 @@ class ApiIntegrationTest {
         u.setFirstName("T");
         u.setLastName("User");
         u.setEmail(email);
+        u.setUsername(TestUsers.usernameFor(u.getEmail()));
+        u.setPhone(TestUsers.phone());
         u.setRole(role);
         u.setPasswordHash(passwordEncoder.encode("Secret123"));
         return userRepository.save(u);
@@ -157,18 +161,18 @@ class ApiIntegrationTest {
         createUser(adminEmail, User.Role.ADMIN);
         String admin = login(adminEmail);
         String name = "jo.smith" + UUID.randomUUID().toString().substring(0, 8);
-        call(post("/api/admin/users"), admin, Map.of("firstName", "Jo", "lastName", "Smith",
+        call(post("/api/admin/users"), admin, Map.of("phone", TestUsers.phone(), "firstName", "Jo", "lastName", "Smith",
                 "email", name + "@gmail.com", "temporaryPassword", "Temp1234", "role", "PATIENT", "dateOfBirth", "1980-05-20"))
                 .andExpect(status().isCreated());
         // Same address in capitals, without the dot, with a +tag or on googlemail.com: all one inbox.
         for (String variant : new String[]{name.toUpperCase() + "@GMAIL.COM", name.replace(".", "") + "@gmail.com",
                 name + "+rehab@gmail.com", name + "@googlemail.com"}) {
-            call(post("/api/admin/users"), admin, Map.of("firstName", "Jo", "lastName", "Smith",
+            call(post("/api/admin/users"), admin, Map.of("phone", TestUsers.phone(), "firstName", "Jo", "lastName", "Smith",
                     "email", variant, "temporaryPassword", "Temp1234", "role", "PATIENT", "dateOfBirth", "1980-05-20"))
                     .andExpect(status().isConflict());
         }
         // A different inbox is still fine.
-        call(post("/api/admin/users"), admin, Map.of("firstName", "Jo", "lastName", "Smith",
+        call(post("/api/admin/users"), admin, Map.of("phone", TestUsers.phone(), "firstName", "Jo", "lastName", "Smith",
                 "email", name + "x@gmail.com", "temporaryPassword", "Temp1234", "role", "PATIENT", "dateOfBirth", "1980-05-20"))
                 .andExpect(status().isCreated());
     }
@@ -183,7 +187,7 @@ class ApiIntegrationTest {
 
         call(post("/api/auth/login"), null, Map.of("email", "nobody@test.local", "password", "whatever1"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+                .andExpect(jsonPath("$.message").value("Invalid username or password"));
 
         // Self-registration is closed: nobody can create their own account.
         String email = uniqueEmail();
@@ -203,16 +207,25 @@ class ApiIntegrationTest {
         String email = uniqueEmail();
         JsonNode reg = register(email);
         String t = token(reg);
-        call(put("/api/users/me"), t, Map.of("firstName", "Grace", "lastName", "Hopper"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("Grace"));
+        // Patients may change their phone number and email, but not their name (staff-maintained).
+        call(put("/api/users/me"), t, Map.of("firstName", "Grace", "lastName", "Hopper", "phone", TestUsers.phone()))
+                .andExpect(status().isForbidden());
+        String newPhone = TestUsers.phone();
+        call(put("/api/users/me"), t, Map.of("phone", newPhone.substring(4), "email", ""))   // local format, email removed
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value(newPhone)).andExpect(jsonPath("$.email").isEmpty())
+                .andExpect(jsonPath("$.firstName").value("Ada"));
+        call(put("/api/users/me"), t, Map.of("phone", "12")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.phone").exists());
         call(put("/api/users/me/password"), t, Map.of("currentPassword", "wrong", "newPassword", "NewSecret456"))
                 .andExpect(status().isBadRequest());
-        call(put("/api/users/me/password"), t, Map.of("currentPassword", "Secret123", "newPassword", "NewSecret456"))
-                .andExpect(status().isNoContent());
-        // Old refresh token was revoked by the password change
+        JsonNode changed = read(call(put("/api/users/me/password"), t, Map.of("currentPassword", "Secret123", "newPassword", "NewSecret456"))
+                .andExpect(status().isOk()));
+        // Old refresh token was revoked by the password change; this device got a new pair.
         call(post("/api/auth/refresh"), null, Map.of("refreshToken", reg.get("refreshToken").asText()))
                 .andExpect(status().isUnauthorized());
-        call(post("/api/auth/login"), null, Map.of("email", email, "password", "NewSecret456")).andExpect(status().isOk());
+        call(get("/api/users/me"), token(changed), null).andExpect(status().isOk());
+        String username = read(call(get("/api/users/me"), token(changed), null)).get("username").asText();
+        call(post("/api/auth/login"), null, Map.of("username", username, "password", "NewSecret456")).andExpect(status().isOk());
     }
 
     // ------------------------------------------------------------------ exercises & sessions

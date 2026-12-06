@@ -17,7 +17,7 @@ const MAX_SAVED_ACCOUNTS = 8;
 // Sign-in lasts only while the app or browser stays open: the refresh token is held in
 // sessionStorage on the web and in memory in the Android app, so after the device is
 // restarted (or the app/browser closed) the user must type their password again.
-// The device may remember WHICH accounts sign in here (name and email, never a password),
+// The device may remember WHICH accounts sign in here (name and username, never a password),
 // so on a shared tablet each person picks their account and enters only the password.
 function sessionStore() {
   try {
@@ -33,11 +33,14 @@ storage.removeItem(REFRESH_KEY);
 storage.removeItem("physio.remember");
 storage.removeItem("physio.rememberedEmail");
 
-/** Accounts saved on this device, most recently used first: [{ email, firstName, lastName }]. */
+/**
+ * Accounts saved on this device, most recently used first: [{ username, firstName, lastName }].
+ * Entries saved by older builds (keyed by email) are dropped: sign-in is by username now.
+ */
 export function getSavedAccounts() {
   try {
     const list = JSON.parse(storage.getItem(SAVED_ACCOUNTS_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((a) => a && typeof a.email === "string") : [];
+    return Array.isArray(list) ? list.filter((a) => a && typeof a.username === "string" && a.username) : [];
   } catch {
     return [];
   }
@@ -47,15 +50,16 @@ function writeSavedAccounts(list) {
   storage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(list.slice(0, MAX_SAVED_ACCOUNTS)));
 }
 
-export function saveAccount({ email, firstName, lastName }) {
-  const key = email.trim().toLowerCase();
-  const rest = getSavedAccounts().filter((a) => a.email.toLowerCase() !== key);
-  writeSavedAccounts([{ email: email.trim(), firstName: firstName || "", lastName: lastName || "" }, ...rest]);
+export function saveAccount({ username, firstName, lastName }) {
+  if (!username) return;
+  const key = username.trim().toLowerCase();
+  const rest = getSavedAccounts().filter((a) => a.username.toLowerCase() !== key);
+  writeSavedAccounts([{ username: key, firstName: firstName || "", lastName: lastName || "" }, ...rest]);
 }
 
-export function removeSavedAccount(email) {
-  const key = email.trim().toLowerCase();
-  writeSavedAccounts(getSavedAccounts().filter((a) => a.email.toLowerCase() !== key));
+export function removeSavedAccount(username) {
+  const key = username.trim().toLowerCase();
+  writeSavedAccounts(getSavedAccounts().filter((a) => a.username.toLowerCase() !== key));
 }
 
 const client = axios.create({
@@ -162,6 +166,10 @@ client.interceptors.response.use(
     if (error.response?.status === 401 && !isAuthCall) {
       accessToken = null;
       emit("signed-out");
+    }
+    // The account still has a temporary password: the app sends the user to choose their own.
+    if (error.response?.status === 403 && error.response.data?.error === "PASSWORD_CHANGE_REQUIRED") {
+      emit("password-change-required");
     }
     return Promise.reject(error);
   }

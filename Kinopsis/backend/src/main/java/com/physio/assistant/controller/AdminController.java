@@ -3,6 +3,7 @@ package com.physio.assistant.controller;
 import com.physio.assistant.dto.AdminDtos.*;
 import com.physio.assistant.security.CurrentUser;
 import com.physio.assistant.service.AdminService;
+import com.physio.assistant.service.UserDeletionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -10,15 +11,17 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Administrator API. /api/admin/** requires the ADMIN role (SecurityConfig). Nothing here deletes records. */
+/** Administrator API. /api/admin/** requires the ADMIN role (SecurityConfig); the services add per-action rules. */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
 
     private final AdminService adminService;
+    private final UserDeletionService deletionService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, UserDeletionService deletionService) {
         this.adminService = adminService;
+        this.deletionService = deletionService;
     }
 
     @GetMapping("/stats")
@@ -42,6 +45,29 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public AdminUserResponse createUser(Authentication auth, @Valid @RequestBody CreateUserRequest request) {
         return adminService.createUser(CurrentUser.of(auth), request);
+    }
+
+    @PutMapping("/users/{id}")
+    public AdminUserResponse updateUser(Authentication auth, @PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
+        return adminService.updateUser(CurrentUser.of(auth), id, request);
+    }
+
+    @PostMapping("/users/{id}/password")
+    public ResetPasswordResponse resetPassword(Authentication auth, @PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
+        return adminService.resetPassword(CurrentUser.of(auth), id, request);
+    }
+
+    /** What a permanent deletion would remove, and anything that prevents it. */
+    @GetMapping("/users/{id}/deletion-preview")
+    public DeletionPreview deletionPreview(Authentication auth, @PathVariable Long id) {
+        return deletionService.preview(CurrentUser.of(auth), id);
+    }
+
+    /** Permanent deletion. The body must repeat the account's username exactly. */
+    @DeleteMapping("/users/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUser(Authentication auth, @PathVariable Long id, @Valid @RequestBody DeleteUserRequest request) {
+        deletionService.delete(CurrentUser.of(auth), id, request.confirmUsername());
     }
 
     @PutMapping("/users/{id}/role")

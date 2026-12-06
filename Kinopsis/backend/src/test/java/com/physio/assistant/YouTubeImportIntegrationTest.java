@@ -77,6 +77,8 @@ class YouTubeImportIntegrationTest {
         u.setFirstName("T");
         u.setLastName("User");
         u.setEmail(email);
+        u.setUsername(TestUsers.usernameFor(u.getEmail()));
+        u.setPhone(TestUsers.phone());
         u.setRole(role);
         if (role == User.Role.PATIENT) u.setRehabStatus(User.RehabStatus.ASSESSMENT);
         u.setPasswordHash(encoder.encode("Secret123"));

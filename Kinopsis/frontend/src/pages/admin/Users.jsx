@@ -6,7 +6,10 @@ import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../lib/useApi";
 import { formatDate } from "../../lib/format";
 import { ROLE_LABELS } from "../../lib/clinicalLabels";
+import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
 import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import UsernameField from "../../components/UsernameField";
+import { DeleteUserDialog, EditUserDialog, ResetPasswordDialog } from "./UserDialogs";
 
 export default function Users() {
   const [params, setParams] = useSearchParams();
@@ -15,7 +18,9 @@ export default function Users() {
   const therapists = useApi(() => adminApi.users({ role: "THERAPIST", status: "ACTIVE" }), []);
   const permissions = useApi(() => adminApi.permissions(), []);
   const [message, setMessage] = useState(null);
+  const [dialog, setDialog] = useState(null); // { kind: "edit" | "password" | "delete", user }
   const { user: me } = useAuth();
+  const closeDialog = () => setDialog(null);
   const showCreate = params.get("add") === "1";
 
   async function run(action, success) {
@@ -74,19 +79,19 @@ export default function Users() {
       <div className="page-head">
         <div>
           <h1>Users</h1>
-          <p>Create accounts, change roles and control access. Accounts are deactivated, never deleted.</p>
+          <p>Create and edit accounts, reset passwords, change roles and control access. Deactivating keeps records; deleting erases them.</p>
         </div>
         {!showCreate && <button type="button" className="btn" onClick={() => setParams({ add: "1" })}>Create user</button>}
       </div>
       <div className="stack">
         {showCreate && (
           <CreateUserForm therapists={therapists.data || []} onCancel={() => setParams({})}
-            onCreated={(u) => { setParams({}); setMessage({ tone: "success", text: `Created ${ROLE_LABELS[u.role]} account for ${u.firstName} ${u.lastName}. ${u.welcomeEmailSent ? `Sign-in details were emailed to ${u.email}.` : "The email could not be sent: share the email and temporary password with them yourself."}` }); users.reload(); }} />
+            onCreated={(u) => { setParams({}); setMessage({ tone: "success", text: `Created ${ROLE_LABELS[u.role]} account for ${u.firstName} ${u.lastName} with username ${u.username}. ${u.welcomeEmailSent ? `Sign-in details were emailed to ${u.email}.` : "No email was sent: give them their username and temporary password yourself."} They will choose their own password when they first sign in.` }); users.reload(); }} />
         )}
         {message && <div className={`alert ${message.tone}`}>{message.text}</div>}
         <section className="card">
           <div className="filters">
-            <input className="input" type="search" placeholder="Search name, email or #ID" aria-label="Search users" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+            <input className="input" type="search" placeholder="Search name, username, phone, email or #ID" aria-label="Search users" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
             <label className="inline-field">Role
               <select className="input" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })}>
                 <option value="">All roles</option>
@@ -107,14 +112,22 @@ export default function Users() {
           {users.data?.length > 0 && (
             <div className="table-wrap">
               <table className="table responsive">
-                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Therapist / patients</th><th>Status</th><th>Created</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th>Username</th><th>Contact</th><th>Role</th><th>Therapist / patients</th><th>Status</th><th>Created</th><th /></tr></thead>
                 <tbody>
                   {users.data.map((u) => {
                     const self = u.id === me?.id;
                     return (
                       <tr key={u.id}>
                         <td className="primary">{u.firstName} {u.lastName} <span className="muted small">#{u.id}</span>{self && <span className="badge ml-6">You</span>}</td>
-                        <td data-label="Email">{u.email}</td>
+                        <td data-label="Username">
+                          {u.username}
+                          {u.mustChangePassword && <span className="badge ml-6" title="Signs in with a temporary password and must choose their own">Temporary password</span>}
+                        </td>
+                        <td data-label="Contact">
+                          {u.phone ? <span>{u.phone}</span> : <span className="badge warning">No phone</span>}
+                          {u.phoneNeedsUpdate && <span className="badge warning ml-6" title="Saved before phone numbers were checked; please correct it">Check phone</span>}
+                          {u.email && <div className="small muted">{u.email}</div>}
+                        </td>
                         <td data-label="Role">
                           <select className="input" style={{ minHeight: 34, padding: "4px 8px" }} aria-label={`Role of ${u.firstName} ${u.lastName}`} value={u.role} disabled={self} onChange={(e) => changeRole(u, e.target.value)}>
                             {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -124,9 +137,16 @@ export default function Users() {
                         <td data-label="Status"><span className={`badge ${u.status === "ACTIVE" ? "success" : "danger"}`}>{u.status === "ACTIVE" ? "Active" : "Deactivated"}</span></td>
                         <td data-label="Created">{formatDate(u.createdAt)}</td>
                         <td>
-                          <button type="button" className={`btn sm ${u.status === "ACTIVE" ? "ghost danger-text" : "secondary"}`} disabled={self} onClick={() => toggleStatus(u)}>
-                            {u.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
-                          </button>
+                          <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+                            <button type="button" className="btn sm ghost" onClick={() => setDialog({ kind: "edit", user: u })} aria-label={`Edit ${u.firstName} ${u.lastName}`}>Edit</button>
+                            <button type="button" className="btn sm ghost" disabled={self} onClick={() => setDialog({ kind: "password", user: u })}
+                              title={self ? "Change your own password in Profile" : undefined} aria-label={`Reset password of ${u.firstName} ${u.lastName}`}>Reset password</button>
+                            <button type="button" className={`btn sm ${u.status === "ACTIVE" ? "ghost danger-text" : "secondary"}`} disabled={self} onClick={() => toggleStatus(u)}>
+                              {u.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
+                            </button>
+                            <button type="button" className="btn sm ghost danger-text" disabled={self} onClick={() => setDialog({ kind: "delete", user: u })}
+                              aria-label={`Delete ${u.firstName} ${u.lastName} permanently`}>Delete</button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -136,6 +156,17 @@ export default function Users() {
             </div>
           )}
         </section>
+        {dialog?.kind === "edit" && (
+          <EditUserDialog user={dialog.user} onClose={closeDialog}
+            onSaved={(u, renamed) => { closeDialog(); setMessage({ tone: "success", text: `Saved ${u.firstName} ${u.lastName}.${renamed ? ` Their new username is ${u.username}; they have been signed out.` : ""}` }); users.reload(); }} />
+        )}
+        {dialog?.kind === "password" && (
+          <ResetPasswordDialog user={dialog.user} onClose={closeDialog} onDone={() => users.reload()} />
+        )}
+        {dialog?.kind === "delete" && (
+          <DeleteUserDialog user={dialog.user} onClose={closeDialog}
+            onDeleted={() => { const u = dialog.user; closeDialog(); setMessage({ tone: "success", text: `${u.firstName} ${u.lastName}'s account and records were permanently deleted.` }); users.reload(); therapists.reload(); }} />
+        )}
         <section className="card">
           <h2>Roles and permissions</h2>
           {permissions.data && (
@@ -157,7 +188,7 @@ export default function Users() {
 }
 
 function CreateUserForm({ therapists, onCreated, onCancel }) {
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", temporaryPassword: "", role: "PATIENT", therapistId: "", dateOfBirth: "" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", username: "", phone: "", email: "", temporaryPassword: "", role: "PATIENT", therapistId: "", dateOfBirth: "" });
   const [state, setState] = useState({ busy: false, error: null, fields: {} });
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -166,18 +197,34 @@ function CreateUserForm({ therapists, onCreated, onCancel }) {
     const fields = {};
     if (!form.firstName.trim()) fields.firstName = "Required";
     if (!form.lastName.trim()) fields.lastName = "Required";
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) fields.email = "Enter a valid email";
-    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,72}$/.test(form.temporaryPassword)) fields.temporaryPassword = "8+ characters with a letter and a number";
+    if (form.username.trim()) {
+      const u = usernameError(form.username);
+      if (u) fields.username = u;
+    }
+    const phone = phoneError(form.phone);
+    if (phone) fields.phone = phone;
+    const email = optionalEmailError(form.email);
+    if (email) fields.email = email;
+    const pw = passwordError(form.temporaryPassword);
+    if (pw) fields.temporaryPassword = pw;
     if (form.role === "PATIENT" && !form.dateOfBirth) fields.dateOfBirth = "Date of birth is required for a patient";
     else if (form.role === "PATIENT" && form.dateOfBirth >= new Date().toISOString().slice(0, 10)) fields.dateOfBirth = "Date of birth must be in the past";
     if (Object.keys(fields).length) return setState({ busy: false, error: null, fields });
     setState({ busy: true, error: null, fields: {} });
     try {
       const isPatient = form.role === "PATIENT";
-      const created = await adminApi.createUser({ ...form, therapistId: isPatient && form.therapistId ? Number(form.therapistId) : null, dateOfBirth: isPatient ? form.dateOfBirth : null });
+      const created = await adminApi.createUser({
+        ...form,
+        username: form.username.trim() || null,
+        phone: form.phone.trim(),
+        email: form.email.trim() || null,
+        therapistId: isPatient && form.therapistId ? Number(form.therapistId) : null,
+        dateOfBirth: isPatient ? form.dateOfBirth : null,
+      });
       onCreated(created);
     } catch (err) {
-      setState({ busy: false, error: errorMessage(err), fields: fieldErrors(err) });
+      const f = fieldErrors(err);
+      setState({ busy: false, error: Object.keys(f).length ? null : errorMessage(err), fields: f });
     }
   }
 
@@ -187,8 +234,15 @@ function CreateUserForm({ therapists, onCreated, onCancel }) {
       <div className="grid cols-3 row-tight">
         <Field label="First name" htmlFor="u-first" error={state.fields.firstName}><input id="u-first" className="input" value={form.firstName} onChange={set("firstName")} /></Field>
         <Field label="Last name" htmlFor="u-last" error={state.fields.lastName}><input id="u-last" className="input" value={form.lastName} onChange={set("lastName")} /></Field>
-        <Field label="Email" htmlFor="u-email" error={state.fields.email}><input id="u-email" type="email" className="input" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
-        <Field label="Temporary password" htmlFor="u-pw" error={state.fields.temporaryPassword} help="Share it securely; they can change it in Profile."><input id="u-pw" type="text" className="input" autoComplete="new-password" value={form.temporaryPassword} onChange={set("temporaryPassword")} /></Field>
+        <UsernameField id="u-user" value={form.username} onChange={(v) => setForm((f) => ({ ...f, username: v }))}
+          firstName={form.firstName} lastName={form.lastName} suggest error={state.fields.username} />
+        <Field label="Phone number" htmlFor="u-phone" error={state.fields.phone} help="Required. Local numbers are read as Lebanese; add +country code otherwise.">
+          <input id="u-phone" type="tel" className="input" autoComplete="off" value={form.phone} onChange={set("phone")} />
+        </Field>
+        <Field label="Email (optional)" htmlFor="u-email" error={state.fields.email} help="If given, sign-in details are emailed.">
+          <input id="u-email" type="email" className="input" autoComplete="off" value={form.email} onChange={set("email")} />
+        </Field>
+        <Field label="Temporary password" htmlFor="u-pw" error={state.fields.temporaryPassword} help="Share it securely; they must replace it when they first sign in."><input id="u-pw" type="text" className="input" autoComplete="new-password" value={form.temporaryPassword} onChange={set("temporaryPassword")} /></Field>
         <Field label="Role" htmlFor="u-role" error={state.fields.role}>
           <select id="u-role" className="input" value={form.role} onChange={set("role")}>
             {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

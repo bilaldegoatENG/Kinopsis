@@ -4,12 +4,12 @@ import java.security.Principal;
 
 /**
  * The authenticated user attached to the SecurityContext by JwtAuthFilter. Implements
- * Principal so Authentication.getName() keeps returning the email, as before.
+ * Principal so Authentication.getName() returns the username.
  */
-public record AuthPrincipal(Long userId, String email, String role) implements Principal {
+public record AuthPrincipal(Long userId, String username, String role) implements Principal {
     @Override
     public String getName() {
-        return email;
+        return username;
     }
 
     public boolean isTherapist() {

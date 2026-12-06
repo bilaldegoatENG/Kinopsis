@@ -69,11 +69,13 @@ Supabase → SQL editor (pick a strong password; it is stored as a bcrypt hash):
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
-INSERT INTO users (first_name, last_name, email, password_hash, role, status)
-VALUES ('Clinic', 'Admin', 'admin@your-clinic.com', crypt('choose-a-strong-password', gen_salt('bf', 10)), 'ADMIN', 'ACTIVE');
+INSERT INTO users (first_name, last_name, username, phone, email, password_hash, role, status)
+VALUES ('Clinic', 'Admin', 'clinic.admin', '+9613123456', NULL,
+        crypt('choose-a-strong-password', gen_salt('bf', 10)), 'ADMIN', 'ACTIVE');
 ```
 
-Sign in with it, then create physiotherapist and patient accounts under **Users** and
+The username must be lowercase and unique; the phone must be in international form (`+` and
+digits) and unique; the email is optional. Sign in with the username, then create physiotherapist and patient accounts under **Users** and
 assign patients to physiotherapists under **Assignments**.
 
 ## 5. Existing data / migration plan
@@ -110,7 +112,8 @@ validation passes.
 ## Welcome emails (optional)
 
 When an administrator or physiotherapist creates an account, the new user can receive an email
-with the sign-in link, their email and the temporary password. Set these backend variables:
+with the sign-in link, their username and the temporary password (only if an email address was
+entered; email is optional). Set these backend variables:
 
 | Variable | Example |
 |---|---|
@@ -122,3 +125,43 @@ with the sign-in link, their email and the temporary password. Set these backend
 | `APP_PUBLIC_URL` | your Vercel address, e.g. `https://physio.vercel.app` |
 
 Without `MAIL_HOST` no email is sent and the app tells staff to share the details themselves.
+
+## Usernames, phone numbers and existing accounts (V6)
+
+Migration V6 adds usernames and makes the phone number required in the app:
+
+* Every existing account gets a username made from its name (`minna.zeidan`, then
+  `minna.zeidan2`, ...). People sign in with it from now on; administrators see it under
+  **Users** and can change it there. Older clients that still send an email address (the kiosk
+  sync agent) keep working.
+* Existing phone numbers are converted to international form (`+961...`). Numbers typed
+  without a country code are read as `PHONE_DEFAULT_REGION` (default `LB`). A number that
+  cannot be read is kept as typed and flagged **Check phone** under **Users**; accounts without a
+  phone show **No phone**. If two accounts had the same number, the later one is cleared (the
+  cleared value is in the audit log as `PHONE_CLEARED_BY_MIGRATION`).
+* Email becomes optional. Existing email addresses are kept.
+
+## Password reset codes by SMS or email (optional)
+
+"Forgot your password?" on the website sends a 6-digit code, valid for 5 minutes and usable once,
+by SMS or by email. A channel is only offered when it is configured; with neither, the page tells
+people to contact their clinic, and an administrator can reset the password under **Users**.
+
+* Email uses the mail settings above.
+* SMS uses Twilio. Set on the backend:
+
+| Variable | Value |
+|---|---|
+| `SMS_PROVIDER` | `twilio` |
+| `TWILIO_ACCOUNT_SID` | from the Twilio console (`AC...`) |
+| `TWILIO_AUTH_TOKEN` | from the Twilio console |
+| `TWILIO_FROM_NUMBER` | a Twilio number able to send SMS to your country, e.g. `+1...`, **or** |
+| `TWILIO_MESSAGING_SERVICE_SID` | a Messaging Service (`MG...`), recommended for alphanumeric sender IDs |
+
+`SMS_PROVIDER=log` writes codes to the server log instead of sending them. It is for local
+development only and the server refuses to start with it under the `postgres` profile.
+`RECOVERY_SECRET` (optional) is the key used to hash codes; it defaults to `JWT_SECRET`.
+
+Accounts created by staff, or whose password an administrator reset, must choose their own
+password at their next sign-in **on the website or app** before anything else works. This also
+applies to an account used by the kiosk: sign in with it once on the website first.

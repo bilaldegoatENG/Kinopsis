@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import { useAuth } from "../context/AuthContext";
 import { Field } from "../components/ui";
-import { EMAIL_RE } from "../lib/validation";
 import { getSavedAccounts, removeSavedAccount } from "../api/client";
 import AuthShell from "../components/AuthShell";
+import PasswordInput from "../components/PasswordInput";
 
 function displayName(a) {
   const name = `${a.firstName || ""} ${a.lastName || ""}`.trim();
-  return name || a.email;
+  return name || a.username;
 }
 
 /** People who have signed in on this device. Picking one asks only for their password. */
@@ -17,15 +18,15 @@ function AccountPicker({ accounts, onPick, onRemove, onOther }) {
     <div className="account-picker">
       <ul className="account-list">
         {accounts.map((a) => (
-          <li key={a.email}>
+          <li key={a.username}>
             <button type="button" className="account-row" onClick={() => onPick(a)}>
               <span className="account-avatar" aria-hidden="true">{displayName(a)[0].toUpperCase()}</span>
               <span className="account-text">
                 <strong>{displayName(a)}</strong>
-                <span>{a.email}</span>
+                <span>{a.username}</span>
               </span>
             </button>
-            <button type="button" className="icon-btn account-remove" onClick={() => onRemove(a)} aria-label={`Remove ${a.email} from this device`} title="Remove from this device">
+            <button type="button" className="icon-btn account-remove" onClick={() => onRemove(a)} aria-label={`Remove ${a.username} from this device`} title="Remove from this device">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </li>
@@ -43,25 +44,25 @@ export default function Login() {
   const [accounts, setAccounts] = useState(getSavedAccounts);
   // null = choosing from the saved list; otherwise the account being signed in to ({} = a new one)
   const [chosen, setChosen] = useState(() => (getSavedAccounts().length ? null : {}));
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [form, setForm] = useState({ username: "", password: "" });
   const [save, setSave] = useState(true);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const knownAccount = chosen && chosen.email;
+  const knownAccount = chosen && chosen.username;
 
   function pick(account) {
     setChosen(account);
-    setForm({ email: account.email, password: "" });
+    setForm({ username: account.username, password: "" });
     setErrors({});
     setMessage(null);
   }
 
   function chooseOther() {
     setChosen({});
-    setForm({ email: "", password: "" });
+    setForm({ username: "", password: "" });
     setSave(true);
     setErrors({});
     setMessage(null);
@@ -69,13 +70,13 @@ export default function Login() {
 
   function backToList() {
     setChosen(null);
-    setForm({ email: "", password: "" });
+    setForm({ username: "", password: "" });
     setErrors({});
     setMessage(null);
   }
 
   function remove(account) {
-    removeSavedAccount(account.email);
+    removeSavedAccount(account.username);
     const next = getSavedAccounts();
     setAccounts(next);
     if (!next.length) chooseOther();
@@ -84,13 +85,13 @@ export default function Login() {
   async function handleSubmit(e) {
     e.preventDefault();
     const v = {};
-    if (!EMAIL_RE.test(form.email.trim())) v.email = "Enter a valid email address";
+    if (!form.username.trim()) v.username = "Enter your username";
     if (!form.password) v.password = "Enter your password";
     setErrors(v);
     setMessage(null);
     if (Object.keys(v).length) return;
     setBusy(true);
-    const res = await login(form.email, form.password, knownAccount ? true : save);
+    const res = await login(form.username, form.password, knownAccount ? true : save);
     setBusy(false);
     if (res.ok) navigate(location.state?.from || "/dashboard", { replace: true });
     else {
@@ -99,9 +100,11 @@ export default function Login() {
     }
   }
 
-  const footer = (
-    <>
-    </>
+  // Password recovery is a website page; the Android app sends people to the website.
+  const footer = Capacitor.isNativePlatform() ? null : (
+    <p className="auth-foot">
+      <Link to="/forgot-password" state={{ username: form.username }}>Forgot your password?</Link>
+    </p>
   );
 
   if (chosen === null) {
@@ -124,19 +127,20 @@ export default function Login() {
             <span className="account-avatar" aria-hidden="true">{displayName(chosen)[0].toUpperCase()}</span>
             <span className="account-text">
               <strong>{displayName(chosen)}</strong>
-              <span>{chosen.email}</span>
+              <span>{chosen.username}</span>
             </span>
             <button type="button" className="btn ghost sm" onClick={backToList}>Not you?</button>
             {/* Lets password managers match the saved password to this account. */}
-            <input type="hidden" name="email" autoComplete="username" value={form.email} />
+            <input type="hidden" name="username" autoComplete="username" value={form.username} />
           </div>
         ) : (
-          <Field label="Email" htmlFor="email" error={errors.email}>
-            <input id="email" name="email" className={`input ${errors.email ? "invalid" : ""}`} type="email" autoComplete="username" value={form.email} onChange={set("email")} />
+          <Field label="Username" htmlFor="username" error={errors.username}>
+            <input id="username" name="username" className={`input ${errors.username ? "invalid" : ""}`} type="text" autoComplete="username"
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.username} onChange={set("username")} />
           </Field>
         )}
         <Field label="Password" htmlFor="password" error={errors.password}>
-          <input id="password" name="password" className={`input ${errors.password ? "invalid" : ""}`} type="password" autoComplete="current-password" value={form.password} onChange={set("password")} autoFocus={!!knownAccount} />
+          <PasswordInput id="password" name="password" invalid={!!errors.password} autoComplete="current-password" value={form.password} onChange={set("password")} autoFocus={!!knownAccount} />
         </Field>
         {!knownAccount && (
           <>
