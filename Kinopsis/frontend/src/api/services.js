@@ -11,6 +11,7 @@ function withoutBlanks(params) {
 
 export const authApi = {
   login: (username, password) => data(client.post("/auth/login", { username, password })),
+  kioskLogin: (username, password) => data(client.post("/auth/kiosk-login", { username, password })),
   logout: (refreshToken) => data(client.post("/auth/logout", { refreshToken })),
 };
 

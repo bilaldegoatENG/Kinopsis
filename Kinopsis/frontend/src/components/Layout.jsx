@@ -60,10 +60,10 @@ function navItems(role) {
 }
 
 /** Upload sessions recorded offline whenever we come back online. */
-function useBackgroundSync() {
+function useBackgroundSync(userId) {
   const [pending, setPending] = useState(offlineQueue.size());
   useEffect(() => {
-    const run = () => syncPendingSessions().then((r) => setPending(r.remaining)).catch(() => setPending(offlineQueue.size()));
+    const run = () => syncPendingSessions(userId).then((r) => setPending(r.remaining)).catch(() => setPending(offlineQueue.size()));
     run();
     window.addEventListener("online", run);
     const timer = setInterval(run, 60000);
@@ -71,13 +71,13 @@ function useBackgroundSync() {
       window.removeEventListener("online", run);
       clearInterval(timer);
     };
-  }, []);
+  }, [userId]);
   return pending;
 }
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const pending = useBackgroundSync();
+  const pending = useBackgroundSync(user?.id);
   const items = navItems(user?.role);
 
   return (

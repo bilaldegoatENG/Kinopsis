@@ -6,6 +6,7 @@ import { Field } from "../components/ui";
 import { getSavedAccounts, removeSavedAccount } from "../api/client";
 import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
+import { isKioskMode } from "../lib/kioskMode";
 
 function displayName(a) {
   const name = `${a.firstName || ""} ${a.lastName || ""}`.trim();
@@ -38,14 +39,15 @@ function AccountPicker({ accounts, onPick, onRemove, onOther }) {
 }
 
 export default function Login() {
+  const kioskMode = isKioskMode();
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [accounts, setAccounts] = useState(getSavedAccounts);
+  const [accounts, setAccounts] = useState(() => kioskMode ? [] : getSavedAccounts());
   // null = choosing from the saved list; otherwise the account being signed in to ({} = a new one)
-  const [chosen, setChosen] = useState(() => (getSavedAccounts().length ? null : {}));
+  const [chosen, setChosen] = useState(() => (!kioskMode && getSavedAccounts().length ? null : {}));
   const [form, setForm] = useState({ username: "", password: "" });
-  const [save, setSave] = useState(true);
+  const [save, setSave] = useState(!kioskMode);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -91,7 +93,7 @@ export default function Login() {
     setMessage(null);
     if (Object.keys(v).length) return;
     setBusy(true);
-    const res = await login(form.username, form.password, knownAccount ? true : save);
+    const res = await login(form.username, form.password, kioskMode ? false : knownAccount ? true : save, kioskMode);
     setBusy(false);
     if (res.ok) navigate(location.state?.from || "/dashboard", { replace: true });
     else {
@@ -100,14 +102,14 @@ export default function Login() {
     }
   }
 
-  // Password recovery is a website page; the Android app sends people to the website.
-  const footer = Capacitor.isNativePlatform() ? null : (
+  // Password recovery is a website page; the Android app and the shared kiosk send people to the website.
+  const footer = Capacitor.isNativePlatform() || kioskMode ? null : (
     <p className="auth-foot">
       <Link to="/forgot-password" state={{ username: form.username }}>Forgot your password?</Link>
     </p>
   );
 
-  if (chosen === null) {
+  if (!kioskMode && chosen === null) {
     return (
       <AuthShell title="Who's signing in?" subtitle="Choose your account, then enter your password." footer={footer}>
         <AccountPicker accounts={accounts} onPick={pick} onRemove={remove} onOther={chooseOther} />
@@ -136,13 +138,13 @@ export default function Login() {
         ) : (
           <Field label="Username" htmlFor="username" error={errors.username}>
             <input id="username" name="username" className={`input ${errors.username ? "invalid" : ""}`} type="text" autoComplete="username"
-              autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.username} onChange={set("username")} />
+              inputMode={kioskMode ? "none" : undefined} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.username} onChange={set("username")} />
           </Field>
         )}
         <Field label="Password" htmlFor="password" error={errors.password}>
-          <PasswordInput id="password" name="password" invalid={!!errors.password} autoComplete="current-password" value={form.password} onChange={set("password")} autoFocus={!!knownAccount} />
+          <PasswordInput id="password" name="password" invalid={!!errors.password} inputMode={kioskMode ? "none" : undefined} autoComplete="current-password" value={form.password} onChange={set("password")} autoFocus={!!knownAccount} />
         </Field>
-        {!knownAccount && (
+        {!kioskMode && !knownAccount && (
           <>
             <label className="switch remember-me">
               <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />

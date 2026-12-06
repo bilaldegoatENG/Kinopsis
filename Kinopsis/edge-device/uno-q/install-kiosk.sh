@@ -1,53 +1,74 @@
 #!/bin/sh
+# Install the repeatable UNO Q startup path. Run from a desktop terminal as arduino.
 set -eu
 
-bin_dir="$HOME/.local/bin"
-autostart_dir="$HOME/.config/autostart"
-mkdir -p "$bin_dir" "$autostart_dir"
+user_name="${SUDO_USER:-${USER:-arduino}}"
+home_dir="$(getent passwd "$user_name" | cut -d: -f6)"
+if [ -z "$home_dir" ] || [ ! -d "$home_dir" ]; then
+  echo "Could not find the home directory for $user_name" >&2
+  exit 1
+fi
 
+if [ "$(id -u)" -eq 0 ]; then sudo_cmd=""; else sudo_cmd="sudo"; fi
+
+if [ "$(id -u)" -eq 0 ]; then
+  install -d -o "$user_name" -g "$user_name" "$home_dir/physio-web"
+else
+  mkdir -p "$home_dir/physio-web"
+fi
+install -m 755 "$(dirname "$0")/serve.py" "$home_dir/serve.py"
+chown "$user_name":"$user_name" "$home_dir/serve.py"
+
+"$sudo_cmd" install -d -m 755 /etc/lightdm/lightdm.conf.d
+printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n' "$user_name" |
+  "$sudo_cmd" tee /etc/lightdm/lightdm.conf.d/99-kinopsis-autologin.conf >/dev/null
+
+"$sudo_cmd" install -m 644 "$(dirname "$0")/systemd/kinopsis-web.service" /etc/systemd/system/kinopsis-web.service
+"$sudo_cmd" systemctl daemon-reload
+# The earlier board image used physio-web.service on the same port.
+"$sudo_cmd" systemctl disable --now physio-web.service >/dev/null 2>&1 || true
+"$sudo_cmd" systemctl enable --now kinopsis-web.service
+
+bin_dir="$home_dir/.local/bin"
+autostart_dir="$home_dir/.config/autostart"
+mkdir -p "$bin_dir" "$autostart_dir"
 cat > "$bin_dir/start-kinopsis-kiosk.sh" <<'KIOSK_SCRIPT'
 #!/bin/sh
 set -eu
-
-url="http://localhost:4173/kiosk-splash.html"
+url="http://127.0.0.1:4173/kiosk-splash.html"
 tries=0
 while [ "$tries" -lt 120 ]; do
-  if python3 -c 'import urllib.request; urllib.request.urlopen("http://localhost:4173/kiosk-splash.html", timeout=2)' >/dev/null 2>&1; then
-    break
-  fi
+  if python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:4173/kiosk-splash.html", timeout=2)' >/dev/null 2>&1; then break; fi
   tries=$((tries + 1))
   sleep 1
 done
-
-if [ "$tries" -ge 120 ]; then
-  exit 1
-fi
-
+[ "$tries" -lt 120 ] || exit 1
 browser=""
 for candidate in chromium chromium-browser; do
-  if command -v "$candidate" >/dev/null 2>&1; then
-    browser=$(command -v "$candidate")
-    break
-  fi
+  if command -v "$candidate" >/dev/null 2>&1; then browser=$(command -v "$candidate"); break; fi
 done
-
-if [ -z "$browser" ]; then
-  exit 1
-fi
-
+[ -n "$browser" ] || { echo "Chromium is not installed" >&2; exit 1; }
 exec "$browser" --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble "$url"
 KIOSK_SCRIPT
 chmod 755 "$bin_dir/start-kinopsis-kiosk.sh"
+
+# Hide an App Lab desktop autostart entry, when the installed UNO Q image provides one.
+for entry in /etc/xdg/autostart/*.desktop "$autostart_dir"/*.desktop; do
+  [ -f "$entry" ] || continue
+  if grep -Eiq '^(Name|Exec)=.*(arduino[^[:space:]]*app|app.?lab)' "$entry"; then
+    printf '[Desktop Entry]\nHidden=true\n' > "$autostart_dir/$(basename "$entry")"
+  fi
+done
 
 cat > "$autostart_dir/kinopsis-kiosk.desktop" <<AUTOSTART
 [Desktop Entry]
 Type=Application
 Name=Kinopsis Kiosk
-Comment=Open the Kinopsis kiosk when the desktop starts
+Comment=Open Kinopsis when the UNO Q desktop starts
 Exec=$bin_dir/start-kinopsis-kiosk.sh
 Terminal=false
 X-GNOME-Autostart-enabled=true
 AUTOSTART
-
 chmod 644 "$autostart_dir/kinopsis-kiosk.desktop"
-printf '%s\n' "Kinopsis kiosk is set to open after the UNO Q desktop starts." "Restart the UNO Q to see the startup logo and kiosk."
+chown "$user_name":"$user_name" "$bin_dir/start-kinopsis-kiosk.sh" "$autostart_dir"/*.desktop
+echo "Kinopsis kiosk auto-login and startup are installed. Reboot the UNO Q to check them."

@@ -96,6 +96,16 @@ public class AuthService {
      */
     @Transactional
     public AuthResponse login(LoginRequest req, String clientIp) {
+        return login(req, clientIp, false);
+    }
+
+    /** Kiosk sign-in: same checks and limits, but only patient accounts may use it. */
+    @Transactional
+    public AuthResponse kioskLogin(LoginRequest req, String clientIp) {
+        return login(req, clientIp, true);
+    }
+
+    private AuthResponse login(LoginRequest req, String clientIp, boolean patientOnly) {
         boolean byUsername = req.username() != null && !req.username().isBlank();
         String identifier = byUsername ? UsernameRules.normalize(req.username()) : normalizeEmail(req.email());
         if (identifier == null || identifier.isBlank()) throw ApiException.badField("username", "Enter your username");
@@ -115,6 +125,9 @@ public class AuthService {
         }
         if (user.getStatus() != User.Status.ACTIVE) {
             throw ApiException.forbidden("This account has been disabled");
+        }
+        if (patientOnly && user.getRole() != User.Role.PATIENT) {
+            throw ApiException.forbidden("The kiosk is for patient accounts. Staff should sign in on the website.");
         }
         failedLoginsByAccount.reset(userKey);
         return issueTokens(user);

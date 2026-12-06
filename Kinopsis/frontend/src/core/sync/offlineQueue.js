@@ -7,10 +7,10 @@
 const KEY = "physio.pendingSessions.v1";
 const MAX_ENTRIES = 50;
 
-export function createOfflineQueue(storage) {
+export function createOfflineQueue(storage, key = KEY) {
   function read() {
     try {
-      const raw = storage.getItem(KEY);
+      const raw = storage.getItem(key);
       const list = raw ? JSON.parse(raw) : [];
       return Array.isArray(list) ? list : [];
     } catch {
@@ -20,7 +20,7 @@ export function createOfflineQueue(storage) {
 
   function write(list) {
     try {
-      storage.setItem(KEY, JSON.stringify(list.slice(-MAX_ENTRIES)));
+      storage.setItem(key, JSON.stringify(list.slice(-MAX_ENTRIES)));
       return true;
     } catch {
       return false;

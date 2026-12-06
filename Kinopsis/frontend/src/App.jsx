@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -32,6 +33,8 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import Users from "./pages/admin/Users";
 import Assignments from "./pages/admin/Assignments";
 import Activity from "./pages/admin/Activity";
+import TouchKeyboard from "./components/TouchKeyboard";
+import { isKioskMode } from "./lib/kioskMode";
 
 const STAFF_ROLES = ["THERAPIST", "ADMIN"];
 const PATIENT_ONLY = ["PATIENT"];
@@ -44,6 +47,7 @@ function RequireAuth({ children, roles }) {
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   // A temporary password must be replaced before anything else (the server enforces the same).
   if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
+  if (isKioskMode() && user.role !== "PATIENT") return <Navigate to="/login?kiosk=1" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
   return children;
 }
@@ -65,8 +69,13 @@ function HomeDashboard() {
 }
 
 function PublicOnly({ children }) {
-  const { user, status } = useAuth();
+  const { user, status, logout } = useAuth();
+  const kiosk = isKioskMode();
+  useEffect(() => {
+    if (kiosk && user && user.role !== "PATIENT") logout();
+  }, [kiosk, user, logout]);
   if (status === "restoring") return <Spinner label="Loading…" />;
+  if (kiosk && user && user.role !== "PATIENT") return <Spinner label="Opening patient sign-in…" />;
   return user ? <Navigate to="/dashboard" replace /> : children;
 }
 
@@ -75,6 +84,7 @@ function PublicOnly({ children }) {
 function Home() {
   const { user, status } = useAuth();
   if (status === "restoring") return <Spinner label="Loading…" />;
+  if (isKioskMode()) return <Navigate to="/login?kiosk=1" replace />;
   if (user) return <Navigate to="/dashboard" replace />;
   if (Capacitor.isNativePlatform()) return <Navigate to="/login" replace />;
   return <Landing />;
@@ -134,6 +144,7 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <AppRoutes />
+        <TouchKeyboard />
       </AuthProvider>
     </ThemeProvider>
   );

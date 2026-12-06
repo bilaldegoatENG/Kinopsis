@@ -34,6 +34,12 @@ public class AuthController {
         return authService.login(request, ClientIp.of(http));
     }
 
+    /** Dedicated UNO Q sign-in. Only active patient accounts are accepted; staff use the website. */
+    @PostMapping("/kiosk-login")
+    public AuthResponse kioskLogin(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.kioskLogin(request, ClientIp.of(http));
+    }
+
     @PostMapping("/refresh")
     public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return authService.refresh(request);

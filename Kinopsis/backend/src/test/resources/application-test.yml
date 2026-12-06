@@ -14,3 +14,5 @@ app:
     demo-data: false
   youtube:
     metadata-enabled: false   # no network in tests
+  mail:
+    host: ""   # never send real email from tests, even when backend/.env has mail settings
