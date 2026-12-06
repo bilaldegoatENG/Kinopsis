@@ -166,10 +166,15 @@ public class AdminService {
         user.changePasswordHash(passwordEncoder.encode(password), mustChange);
         authService.revokeAllSessions(user.getId());
         resetCodeRepository.consumeAllForUser(user.getId(), LocalDateTime.now());
+        // Only a password the server generated is emailed; one the admin typed they already know.
+        boolean emailed = generated && Boolean.TRUE.equals(req.sendEmail())
+                && accountEmailService.sendPasswordReset(user, password, mustChange);
         auditService.record(admin, "PASSWORD_RESET_BY_ADMIN", "USER", user.getId(), user.isPatient() ? user : null,
-                "Reset the password of " + user.getFullName() + "; all their sessions were signed out",
-                details("generated", String.valueOf(generated), "mustChangePassword", String.valueOf(mustChange)));
-        return new ResetPasswordResponse(generated ? password : null, mustChange);
+                "Reset the password of " + user.getFullName() + "; all their sessions were signed out"
+                        + (emailed ? "; the new password was emailed to them" : ""),
+                details("generated", String.valueOf(generated), "mustChangePassword", String.valueOf(mustChange),
+                        "emailed", String.valueOf(emailed)));
+        return new ResetPasswordResponse(generated ? password : null, mustChange, emailed);
     }
 
     /** 12 characters without look-alikes (0/O, 1/l/I), always with letters and digits. */

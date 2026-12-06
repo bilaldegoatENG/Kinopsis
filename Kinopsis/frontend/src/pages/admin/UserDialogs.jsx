@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { errorMessage, fieldErrors } from "../../api/client";
-import { adminApi } from "../../api/services";
+import { adminApi, recoveryApi } from "../../api/services";
 import { ROLE_LABELS } from "../../lib/clinicalLabels";
 import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
 import Dialog from "../../components/Dialog";
@@ -8,6 +8,11 @@ import UsernameField from "../../components/UsernameField";
 import { ErrorState, Field, Spinner } from "../../components/ui";
 
 const fullName = (u) => `${u.firstName} ${u.lastName}`;
+/** "raghid1elmiari@gmail.com" -> "r•••••••••••••@gmail.com": enough to recognise, not to copy. */
+const maskEmail = (email) => {
+  const at = email.indexOf("@");
+  return at > 0 ? `${email[0]}${"•".repeat(Math.max(at - 1, 3))}${email.slice(at)}` : email;
+};
 const IDLE = { busy: false, error: null, fields: {} };
 
 function failure(err) {
@@ -75,9 +80,23 @@ export function ResetPasswordDialog({ user, onClose, onDone }) {
   const [mode, setMode] = useState("generate"); // generate | manual
   const [password, setPassword] = useState("");
   const [requireChange, setRequireChange] = useState(true);
+  const [sendEmail, setSendEmail] = useState(true);
+  const [mailOn, setMailOn] = useState(false); // whether the server can send email at all
   const [state, setState] = useState(IDLE);
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    recoveryApi.channels()
+      .then((c) => !cancelled && setMailOn(!!c.email))
+      .catch(() => {}); // no email option; the password is still shown to copy
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const canEmail = mode === "generate" && mailOn && !!user.email;
 
   async function submit(e) {
     e.preventDefault();
@@ -87,8 +106,10 @@ export function ResetPasswordDialog({ user, onClose, onDone }) {
     }
     setState({ ...IDLE, busy: true });
     try {
-      const r = await adminApi.resetPassword(user.id, { password: mode === "manual" ? password : null, requireChange });
-      setResult({ ...r, password: r.temporaryPassword || null });
+      const r = await adminApi.resetPassword(user.id, {
+        password: mode === "manual" ? password : null, requireChange, sendEmail: canEmail && sendEmail,
+      });
+      setResult({ ...r, password: r.temporaryPassword || null, emailTried: canEmail && sendEmail });
       setPassword("");
       setState(IDLE);
       onDone();
@@ -110,6 +131,12 @@ export function ResetPasswordDialog({ user, onClose, onDone }) {
     return (
       <Dialog open title="Password reset" onClose={onClose}>
         <p>{fullName(user)} has been signed out on all devices. Their old password no longer works.</p>
+        {result.emailSent && (
+          <div className="alert success mb-12" role="status">✓ Emailed to {maskEmail(user.email)} with their username.</div>
+        )}
+        {result.emailTried && !result.emailSent && (
+          <div className="alert warning mb-12" role="alert">The email could not be sent. Give them the password below yourself.</div>
+        )}
         {result.password ? (
           <>
             <p className="mb-12">Temporary password, shown only now:</p>
@@ -122,7 +149,7 @@ export function ResetPasswordDialog({ user, onClose, onDone }) {
           <p>The password you typed is now their password.</p>
         )}
         <p className="small muted">
-          Give it to them in person or by phone, together with their username <strong>{user.username}</strong>.
+          {result.emailSent ? "If it doesn't arrive, give" : "Give"} it to them in person or by phone, together with their username <strong>{user.username}</strong>.
           {result.mustChangePassword ? " They must choose their own password when they next sign in." : ""}
         </p>
         <div className="dialog-actions"><button type="button" className="btn" onClick={onClose}>Done</button></div>
@@ -149,6 +176,15 @@ export function ResetPasswordDialog({ user, onClose, onDone }) {
           <Field label="Password" htmlFor="rp-pw" error={state.fields.password}>
             <input id="rp-pw" type="text" className="input" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
+        )}
+        {canEmail && (
+          <label className="switch mb-12">
+            <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} />
+            Email it to them at {maskEmail(user.email)}
+          </label>
+        )}
+        {mode === "generate" && mailOn && !user.email && (
+          <p className="small muted mb-12">No email on file, so it can't be emailed. Add one with Edit, or give them the password yourself.</p>
         )}
         <label className="switch mb-12">
           <input type="checkbox" checked={requireChange} onChange={(e) => setRequireChange(e.target.checked)} />

@@ -59,11 +59,16 @@ public class AdminDtos {
             @Pattern(regexp = AuthDtos.PASSWORD_RULE, message = AuthDtos.PASSWORD_MESSAGE)
             String password,
             /** Default true: the user must choose their own password at next sign-in. */
-            Boolean requireChange
+            Boolean requireChange,
+            /** Email a generated password to the user's address on file (ignored for a typed password). */
+            Boolean sendEmail
     ) {}
 
-    /** temporaryPassword is only present when the server generated it; it is never stored or logged. */
-    public record ResetPasswordResponse(String temporaryPassword, boolean mustChangePassword) {}
+    /**
+     * temporaryPassword is only present when the server generated it; it is never stored or logged.
+     * emailSent: the generated password was handed to the mail server.
+     */
+    public record ResetPasswordResponse(String temporaryPassword, boolean mustChangePassword, boolean emailSent) {}
 
     /** What a permanent deletion would remove, and why it may be refused. */
     public record DeletionPreview(

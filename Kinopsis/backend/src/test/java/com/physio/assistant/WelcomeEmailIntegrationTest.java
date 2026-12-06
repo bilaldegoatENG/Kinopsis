@@ -95,4 +95,64 @@ class WelcomeEmailIntegrationTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.welcomeEmailSent").value(true));
         verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
     }
+
+    // ---------------------------------------------------------------- admin password reset by email
+
+    private JsonNode resetPassword(String admin, long userId, Map<String, Object> body) throws Exception {
+        String res = mvc.perform(post("/api/admin/users/" + userId + "/password").header("Authorization", "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(res);
+    }
+
+    @Test
+    void generatedPasswordIsEmailedWhenAsked() throws Exception {
+        String admin = login(User.Role.ADMIN);
+        String email = "reset-" + UUID.randomUUID() + "@test.local";
+        JsonNode created = createUser(admin, email);
+        clearInvocations(mailSender); // ignore the welcome email
+
+        JsonNode r = resetPassword(admin, created.get("id").asLong(), Map.of("requireChange", true, "sendEmail", true));
+        assertThat(r.get("emailSent").asBoolean()).isTrue();
+        String password = r.get("temporaryPassword").asText();
+        assertThat(password).hasSize(12);
+
+        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertThat(sent.getValue().getTo()).containsExactly(email);
+        assertThat(sent.getValue().getSubject()).isEqualTo("Your Kinopsis password was reset");
+        assertThat(sent.getValue().getText()).contains("Hello Nadia", "Username: " + created.get("username").asText(),
+                "Temporary password: " + password, "choose your own password", "/login");
+    }
+
+    @Test
+    void typedPasswordIsNeverEmailedAndNoEmailUnlessAsked() throws Exception {
+        String admin = login(User.Role.ADMIN);
+        long id = createUser(admin, "typed-" + UUID.randomUUID() + "@test.local").get("id").asLong();
+        clearInvocations(mailSender);
+
+        Map<String, Object> typed = new java.util.HashMap<>(Map.of("password", "Typed1234", "requireChange", true, "sendEmail", true));
+        assertThat(resetPassword(admin, id, typed).get("emailSent").asBoolean()).isFalse();
+        assertThat(resetPassword(admin, id, Map.of("requireChange", true)).get("emailSent").asBoolean()).isFalse();
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void accountWithoutEmailGetsNoEmail() throws Exception {
+        String admin = login(User.Role.ADMIN);
+        User u = new User();
+        u.setFirstName("No");
+        u.setLastName("Mail");
+        u.setUsername("nomail" + UUID.randomUUID().toString().substring(0, 8));
+        u.setPhone(TestUsers.phone());
+        u.setRole(User.Role.PATIENT);
+        u.setPasswordHash(encoder.encode("Secret123"));
+        users.save(u);
+        clearInvocations(mailSender);
+
+        JsonNode r = resetPassword(admin, u.getId(), Map.of("requireChange", true, "sendEmail", true));
+        assertThat(r.get("emailSent").asBoolean()).isFalse();
+        assertThat(r.get("temporaryPassword").asText()).isNotBlank(); // still shown to the admin
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    }
 }

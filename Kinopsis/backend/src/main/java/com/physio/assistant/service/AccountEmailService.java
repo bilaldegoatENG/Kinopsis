@@ -57,6 +57,25 @@ public class AccountEmailService {
                 "Kinopsis"), "Welcome email for user #" + user.getId());
     }
 
+    /** Temporary password set by an administrator. @return true if handed to the mail server */
+    public boolean sendPasswordReset(User user, String temporaryPassword, boolean mustChange) {
+        if (user.getEmail() == null) return false;
+        return send(user.getEmail(), "Your Kinopsis password was reset", String.join("\n",
+                "Hello " + user.getFirstName() + ",",
+                "",
+                "An administrator at your clinic has reset your Kinopsis password.",
+                "",
+                "Sign in at: " + signInUrl,
+                "Username: " + user.getUsername(),
+                "Temporary password: " + temporaryPassword,
+                "",
+                mustChange ? "You will be asked to choose your own password when you sign in."
+                        : "You can change it at any time in your profile.",
+                "Your old password no longer works. If you did not expect this email, contact your clinic.",
+                "",
+                "Kinopsis"), "Password reset email for user #" + user.getId());
+    }
+
     /** One-time password recovery code. @return true if handed to the mail server */
     public boolean sendRecoveryCode(User user, String code, int validMinutes) {
         if (user.getEmail() == null) return false;
