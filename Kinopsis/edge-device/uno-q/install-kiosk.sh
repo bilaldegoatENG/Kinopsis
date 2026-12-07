@@ -20,17 +20,18 @@ if ! command -v bluetoothctl >/dev/null 2>&1 || ! command -v wpctl >/dev/null 2>
   "$sudo_cmd" apt-get update
   "$sudo_cmd" apt-get install -y bluez pipewire-bin libspa-0.2-bluetooth wireplumber
 fi
+# Voice coaching uses the browser's speechSynthesis. On Linux, Chromium speaks only through
+# speech-dispatcher (started with --enable-speech-dispatcher below) and an installed voice.
+# espeak-ng runs fully on the board, so voice feedback also works offline.
+if ! dpkg-query -W -f='${Status}' speech-dispatcher-espeak-ng 2>/dev/null | grep -q 'install ok installed'; then
+  "$sudo_cmd" apt-get update
+  "$sudo_cmd" apt-get install -y speech-dispatcher speech-dispatcher-espeak-ng speech-dispatcher-audio-plugins espeak-ng
+fi
 
 if [ "$(id -u)" -eq 0 ]; then
   install -d -o "$user_name" -g "$user_name" "$home_dir/physio-web"
 else
   mkdir -p "$home_dir/physio-web"
-fi
-
-# Bluetooth and NetworkManager desktop toasts cover the kiosk when a device connects.
-# Kinopsis provides its own in-app status, so keep the dedicated kiosk desktop quiet.
-if command -v xfconf-query >/dev/null 2>&1; then
-  xfconf-query -c xfce4-notifyd -p /do-not-disturb --create -t bool -s true >/dev/null 2>&1 || true
 fi
 
 install -m 755 "$(dirname "$0")/serve.py" "$home_dir/serve.py"
@@ -69,9 +70,43 @@ bin_dir="$home_dir/.local/bin"
 autostart_dir="$home_dir/.config/autostart"
 mkdir -p "$bin_dir" "$autostart_dir"
 rm -f "$bin_dir/kinopsis-wifi-setup.py"
+# Bluetooth (speaker connected/disconnected) and NetworkManager desktop pop-ups cover the
+# kiosk. Kinopsis connects the JBL speaker itself (bluetoothctl) and shows Wi-Fi and speaker
+# status in its own panel, so the kiosk session does not run Blueman's tray applet, which is
+# what shows the speaker connected/disconnected bubbles.
+if [ -f /etc/xdg/autostart/blueman.desktop ]; then
+  printf '[Desktop Entry]\nHidden=true\n' > "$autostart_dir/blueman.desktop"
+fi
+cat > "$bin_dir/kinopsis-quiet-desktop.sh" <<'QUIET_SCRIPT'
+#!/bin/sh
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "/run/user/$(id -u)/bus" ]; then
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+fi
+# Stop Blueman's applet if it is already running (its autostart entry is hidden for kiosks).
+pkill -u "$(id -u)" -x blueman-applet >/dev/null 2>&1 || true
+pkill -u "$(id -u)" -x blueman-tray >/dev/null 2>&1 || true
+# XFCE notification daemon (if present): do-not-disturb hides normal pop-ups.
+xfconf-query -c xfce4-notifyd -p /do-not-disturb --create -t bool -s true >/dev/null 2>&1 || true
+# nm-applet: stop "connection established / disconnected" notifications. The board has no
+# gsettings command, so use GLib from Python (installed with Blueman) when the schema exists.
+python3 - >/dev/null 2>&1 <<'NM_SETTINGS' || true
+from gi.repository import Gio
+source = Gio.SettingsSchemaSource.get_default()
+if source and source.lookup("org.gnome.nm-applet", True):
+    settings = Gio.Settings.new("org.gnome.nm-applet")
+    settings.set_boolean("disable-connected-notifications", True)
+    settings.set_boolean("disable-disconnected-notifications", True)
+    Gio.Settings.sync()
+NM_SETTINGS
+exit 0
+QUIET_SCRIPT
+chmod 755 "$bin_dir/kinopsis-quiet-desktop.sh"
+if [ "$(id -u)" -ne 0 ]; then "$bin_dir/kinopsis-quiet-desktop.sh" || true; fi
+
 cat > "$bin_dir/start-kinopsis-kiosk.sh" <<'KIOSK_SCRIPT'
 #!/bin/sh
 set -eu
+"$HOME/.local/bin/kinopsis-quiet-desktop.sh" || true
 url="http://127.0.0.1:4173/kiosk-splash.html"
 tries=0
 while [ "$tries" -lt 120 ]; do
@@ -85,7 +120,8 @@ for candidate in chromium chromium-browser; do
   if command -v "$candidate" >/dev/null 2>&1; then browser=$(command -v "$candidate"); break; fi
 done
 [ -n "$browser" ] || { echo "Chromium is not installed" >&2; exit 1; }
-exec "$browser" --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble "$url"
+exec "$browser" --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble \
+  --enable-speech-dispatcher --autoplay-policy=no-user-gesture-required "$url"
 KIOSK_SCRIPT
 chmod 755 "$bin_dir/start-kinopsis-kiosk.sh"
 
@@ -107,5 +143,5 @@ Terminal=false
 X-GNOME-Autostart-enabled=true
 AUTOSTART
 chmod 644 "$autostart_dir/kinopsis-kiosk.desktop"
-chown "$user_name":"$user_name" "$bin_dir/start-kinopsis-kiosk.sh" "$autostart_dir"/*.desktop
+chown "$user_name":"$user_name" "$bin_dir/start-kinopsis-kiosk.sh" "$bin_dir/kinopsis-quiet-desktop.sh" "$autostart_dir"/*.desktop
 echo "Kinopsis kiosk auto-login and startup are installed. Reboot the UNO Q to check them."
