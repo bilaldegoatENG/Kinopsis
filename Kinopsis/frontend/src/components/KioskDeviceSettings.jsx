@@ -52,7 +52,7 @@ export default function KioskDeviceSettings() {
     try {
       const status = await deviceRequest("/device-api/wifi/connect", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ssid: wifi.selected.ssid, password: wifi.password }),
+        body: JSON.stringify({ ssid: wifi.selected.ssid, security: wifi.selected.security, password: wifi.password }),
       });
       setWifi((s) => ({ ...s, loading: false, status, selected: null, password: "", info: `Connected to ${status.ssid || "Wi-Fi"}. Internet: ${status.internet}.` }));
     } catch (error) {
