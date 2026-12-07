@@ -63,7 +63,9 @@ export function removeSavedAccount(username) {
 
 const client = axios.create({
   baseURL: config.apiBaseUrl,
-  timeout: 15000,
+  // Render's free service can take a while to wake after inactivity; the kiosk's
+  // same-origin proxy also waits for that cold start instead of failing immediately.
+  timeout: 90000,
   headers: { "Content-Type": "application/json" },
 });
 
@@ -183,6 +185,8 @@ export function isNetworkError(err) {
 export function errorMessage(err, fallback = "Something went wrong. Please try again.") {
   if (isNetworkError(err)) return "Cannot reach the server. Check your connection and that the backend is running.";
   const data = err?.response?.data;
+  if ([502, 503, 504].includes(err?.response?.status) && data?.error) return data.error;
+  if ([502, 503, 504].includes(err?.response?.status)) return "The cloud service is waking up or temporarily unavailable. Check Wi-Fi and try again shortly.";
   if (data?.message) return data.message;
   if (err?.response?.status === 403) return "You do not have permission to do that.";
   if (err?.response?.status === 404) return "Not found.";

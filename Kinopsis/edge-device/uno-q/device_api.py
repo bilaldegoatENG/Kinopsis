@@ -114,6 +114,16 @@ def wifi_connect(payload):
     return wifi_status()
 
 
+def wifi_disconnect():
+    """Disconnect the UNO Q from its current Wi-Fi network without disabling Wi-Fi."""
+    device, _, state, *_ = _wifi_device()
+    if state == "connected":
+        result = run(["nmcli", "device", "disconnect", device], timeout=20)
+        if result.returncode:
+            raise DeviceError((result.stderr or result.stdout or "NetworkManager could not disconnect Wi-Fi.").strip(), 503)
+    return wifi_status()
+
+
 def _load_config():
     try:
         config = json.loads(CONFIG.read_text(encoding="utf-8"))
@@ -274,6 +284,8 @@ def get(path):
 def post(path, payload):
     if path == "/device-api/wifi/connect":
         return wifi_connect(payload)
+    if path == "/device-api/wifi/disconnect":
+        return wifi_disconnect()
     if path == "/device-api/speaker/assign":
         return bluetooth_assign(payload)
     if path == "/device-api/speaker/connect":

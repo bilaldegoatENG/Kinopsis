@@ -60,6 +60,16 @@ export default function KioskDeviceSettings() {
     }
   }
 
+  async function disconnectWifi() {
+    setWifi((s) => ({ ...s, loading: true, error: "", info: "Disconnecting from Wi-Fi…" }));
+    try {
+      const status = await deviceRequest("/device-api/wifi/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      setWifi((s) => ({ ...s, loading: false, status, selected: null, password: "", info: "Disconnected from Wi-Fi. Previously signed-in patients can continue sessions; they will queue for upload until the connection returns." }));
+    } catch (error) {
+      setWifi((s) => ({ ...s, loading: false, error: error.message, info: "" }));
+    }
+  }
+
   async function scanSpeaker() {
     setSpeaker((s) => ({ ...s, loading: true, error: "", info: "Scanning for the configured JBL Flip 5 model…" }));
     try {
@@ -126,8 +136,10 @@ export default function KioskDeviceSettings() {
             <div className="device-status"><strong>{wifi.loading && !wifi.networks.length ? "Checking…" : wifi.status?.connected ? `Connected: ${wifi.status.ssid || "Wi-Fi"}` : "Not connected"}</strong><span>{wifi.status?.internet ? `Internet: ${wifi.status.internet}` : "Check the connection or choose a network."}</span></div>
             <div className="device-actions">
               <button type="button" className="btn secondary" disabled={wifi.loading} onClick={scanWifi}>{wifi.loading ? "Please wait…" : "Scan real Wi-Fi networks"}</button>
+              {wifi.status?.connected && <button type="button" className="btn ghost" disabled={wifi.loading} onClick={disconnectWifi}>Disconnect Wi-Fi</button>}
               <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Continue offline</button>
             </div>
+            <p className="device-message">Continue offline keeps Wi-Fi as it is and closes these settings. A patient already signed in can record sessions offline; new sign-ins and password resets need the cloud. Use Disconnect Wi-Fi to turn off this connection.</p>
             {wifi.error && <div className="alert error" role="alert">{wifi.error}</div>}
             {wifi.info && <p className="device-message" role="status">{wifi.info}</p>}
             {wifi.networks.length > 0 && <div className="device-network-list" aria-label="Available Wi-Fi networks">

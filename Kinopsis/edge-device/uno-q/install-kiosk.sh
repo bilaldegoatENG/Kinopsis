@@ -26,6 +26,13 @@ if [ "$(id -u)" -eq 0 ]; then
 else
   mkdir -p "$home_dir/physio-web"
 fi
+
+# Bluetooth and NetworkManager desktop toasts cover the kiosk when a device connects.
+# Kinopsis provides its own in-app status, so keep the dedicated kiosk desktop quiet.
+if command -v xfconf-query >/dev/null 2>&1; then
+  xfconf-query -c xfce4-notifyd -p /do-not-disturb --create -t bool -s true >/dev/null 2>&1 || true
+fi
+
 install -m 755 "$(dirname "$0")/serve.py" "$home_dir/serve.py"
 install -m 644 "$(dirname "$0")/device_api.py" "$home_dir/device_api.py"
 chown "$user_name":"$user_name" "$home_dir/serve.py"

@@ -10,6 +10,7 @@ WorkingDirectory=/home/arduino
 Environment=KINOPSIS_WEB_ROOT=/home/arduino/physio-web
 Environment=KINOPSIS_WEB_HOST=127.0.0.1
 Environment=KINOPSIS_WEB_PORT=4173
+Environment=KINOPSIS_API_BASE_URL=https://physio-backend-b59p.onrender.com/api
 ExecStart=/usr/bin/python3 /home/arduino/serve.py
 Restart=on-failure
 RestartSec=5
