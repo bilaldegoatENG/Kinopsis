@@ -1,6 +1,6 @@
 // Durable queue of finished sessions that could not be uploaded (no network / backend down).
-// Storage is injected ({getItem, setItem}) so the web build can use localStorage and a
-// native build can use Capacitor Preferences / AsyncStorage without touching this logic.
+// Storage is injected ({getItem, setItem}) so the web build can use localStorage without
+// coupling this queue to a particular storage implementation.
 // Each entry is a POST /api/sessions/sync body; the endpoint is idempotent on
 // clientSessionId, so re-sending after a partial failure never duplicates a session.
 

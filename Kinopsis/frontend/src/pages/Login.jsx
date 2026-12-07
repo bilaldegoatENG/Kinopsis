@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Capacitor } from "@capacitor/core";
 import { useAuth } from "../context/AuthContext";
 import { Field } from "../components/ui";
 import { getSavedAccounts, removeSavedAccount } from "../api/client";
@@ -103,7 +102,7 @@ export default function Login() {
   }
 
   // The kiosk uses the same cloud recovery flow as the website; keep it reachable without staff.
-  const footer = Capacitor.isNativePlatform() ? null : (
+  const footer = (
     <p className="auth-foot">
       <Link to="/forgot-password" state={{ username: form.username }}>Forgot your password?</Link>
     </p>

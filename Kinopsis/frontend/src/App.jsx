@@ -1,6 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useEffect } from "react";
-import { Capacitor } from "@capacitor/core";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import Layout from "./components/Layout";
@@ -79,14 +78,12 @@ function PublicOnly({ children }) {
   return user ? <Navigate to="/dashboard" replace /> : children;
 }
 
-/** The public home page is for the web. Signed-in users go to their dashboard, and the
- *  Android app opens straight on sign-in. */
+/** Signed-in users go to their dashboard; signed-out visitors see the public home page. */
 function Home() {
   const { user, status } = useAuth();
   if (status === "restoring") return <Spinner label="Loading…" />;
   if (isKioskMode()) return <Navigate to="/login?kiosk=1" replace />;
   if (user) return <Navigate to="/dashboard" replace />;
-  if (Capacitor.isNativePlatform()) return <Navigate to="/login" replace />;
   return <Landing />;
 }
 
@@ -95,8 +92,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
-      {/* Password recovery by one-time code: a website page (the Android app links to the website). */}
-      <Route path="/forgot-password" element={Capacitor.isNativePlatform() ? <Navigate to="/login" replace /> : <PublicOnly><ForgotPassword /></PublicOnly>} />
+      <Route path="/forgot-password" element={<PublicOnly><ForgotPassword /></PublicOnly>} />
       <Route path="/change-password" element={<RequirePasswordChange />} />
       {/* No self-registration: accounts are created by an administrator. */}
       <Route path="/register" element={<Navigate to="/login" replace />} />

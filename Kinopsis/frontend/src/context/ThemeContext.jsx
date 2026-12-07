@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 // switches on that attribute. index.html applies the same logic before first paint, so this
 // key and the resolution rule must stay identical to the inline script there.
 // localStorage (not platform/storage) on purpose: it is synchronous and available to that
-// pre-paint script, in the browser and in the Capacitor WebView alike.
+// pre-paint script in the browser.
 
 export const THEME_STORAGE_KEY = "physio.theme";
 export const KIOSK_THEME_STORAGE_KEY = "kinopsis.kiosk.theme";

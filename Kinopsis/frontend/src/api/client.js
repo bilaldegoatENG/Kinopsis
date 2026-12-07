@@ -15,8 +15,7 @@ const SAVED_ACCOUNTS_KEY = "physio.savedAccounts";
 const MAX_SAVED_ACCOUNTS = 8;
 
 // Sign-in lasts only while the app or browser stays open: the refresh token is held in
-// sessionStorage on the web and in memory in the Android app, so after the device is
-// restarted (or the app/browser closed) the user must type their password again.
+// sessionStorage, so after the browser is closed the user must type their password again.
 // The device may remember WHICH accounts sign in here (name and username, never a password),
 // so on a shared tablet each person picks their account and enters only the password.
 function sessionStore() {

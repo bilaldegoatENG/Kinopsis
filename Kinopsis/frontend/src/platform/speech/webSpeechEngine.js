@@ -1,6 +1,5 @@
 // Web Speech API (speechSynthesis) adapter for VoiceCoach. Voices marked localService run
 // on-device and keep working offline; network voices (e.g. some Chrome "Google" voices) do not.
-// The Capacitor app uses nativeSpeechEngine.js instead (selected in index.js).
 
 export function createWebSpeechEngine() {
   const synth = typeof window !== "undefined" ? window.speechSynthesis : null;

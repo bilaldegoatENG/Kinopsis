@@ -1,5 +1,5 @@
 // Single place for runtime configuration. Values come from Vite env vars (frontend/.env);
-// a mobile build (Capacitor) sets VITE_API_BASE_URL to the machine/server the phone can reach.
+// VITE_API_BASE_URL to the machine/server the browser can reach.
 
 const env = import.meta.env;
 

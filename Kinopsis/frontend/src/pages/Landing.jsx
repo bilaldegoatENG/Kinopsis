@@ -4,7 +4,7 @@ import Brand from "../components/Brand";
 import ThemeToggle from "../components/ThemeToggle";
 import "./landing.css";
 
-// Public home page at "/". Signed-in users and the Android app skip it (see App.jsx).
+// Public home page at "/". Signed-in users skip it (see App.jsx).
 // The product pictures here are live HTML/SVG copies of the real screens, not screenshots,
 // so they follow the light/dark theme and stay sharp at every width.
 
@@ -30,7 +30,7 @@ const HOME_FACTS = [
   { title: "Video stays on the device", body: "Pose tracking runs in the browser or the app. A recorded video is analysed locally and never uploaded." },
   { title: "Works without signal", body: "A session recorded offline is kept on the device and uploads by itself when the connection returns." },
   { title: "A voice that coaches", body: "Corrections are spoken, so you can keep your eyes off the screen. Voice and speed are adjustable." },
-  { title: "Phone, tablet or laptop", body: "Use it on the web or install the Android app. Light and dark themes follow your system setting." },
+  { title: "Phone, tablet or laptop", body: "Use Kinopsis in your browser. Light and dark themes follow your system setting." },
 ];
 
 const CASELOAD = [

@@ -6,7 +6,7 @@ camera, gets spoken and on-screen corrections while moving, and the session summ
 saved for progress tracking. Therapists assign exercises and review progress.
 
 ```
- Browser / future phone app (all analysis on-device)          Spring Boot API          MySQL
+ Browser / UNO Q kiosk (all analysis on-device)               Spring Boot API          MySQL
  ┌──────────────────────────────────────────────────┐   REST  ┌──────────────────┐    ┌──────┐
  │ camera → MediaPipe Pose → exercise rules →        │ ──────► │ auth (JWT +      │ ─► │      │
  │ feedback policy → TTS voice coach + overlay       │  JSON   │ refresh tokens), │    │      │
@@ -18,7 +18,6 @@ saved for progress tracking. Therapists assign exercises and review progress.
 Video never leaves the device; only derived metrics (reps, errors, angles, timings) are sent.
 
 **Docs:** [docs/EXERCISE_ANALYSIS.md](docs/EXERCISE_ANALYSIS.md) (computer vision + voice coach) ·
-[docs/MOBILE_MIGRATION.md](docs/MOBILE_MIGRATION.md) (Android app status and iOS plan) ·
 [docs/IMPLEMENTATION_NOTES.md](docs/IMPLEMENTATION_NOTES.md) (what changed, test results, limitations) ·
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (original design notes) ·
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (Vercel + Supabase + Render) ·
@@ -137,13 +136,6 @@ add `http://<PC-IP>:5173` to `CORS_ALLOWED_ORIGINS`, and on Android Chrome enabl
 `chrome://flags/#unsafely-treat-insecure-origin-as-secure` for `http://<PC-IP>:5173`
 (development only). Use real HTTPS for anything else.
 
-**Android app (Capacitor):** `cd frontend && npm run android:sync && npm run android:open`
-builds the web app into `frontend/android` and opens it in Android Studio. It uses native
-TTS and Capacitor Preferences instead of `speechSynthesis`/`localStorage`. Status: the
-project syncs, but it has **not been compiled or run on any emulator or device**, and the
-backend needs `https://localhost` in `CORS_ALLOWED_ORIGINS`. Details and known gaps:
-[docs/MOBILE_MIGRATION.md](docs/MOBILE_MIGRATION.md).
-
 **New exercises from a video (therapists):** sign in as the therapist → **Exercises → New
 exercise from video** → choose a video of 3-5 correct repetitions (one person, fixed camera,
 same angle patients will use) → **Process video** → check the repetitions/joints found →
@@ -231,13 +223,13 @@ device must start sessions with its `deviceId`; it can only write events to thos
 
 ```
 backend/    Spring Boot API (Flyway migrations for MySQL and H2, integration tests)
-frontend/   React app (+ frontend/android: Capacitor Android project, see docs/MOBILE_MIGRATION.md)
+frontend/   React web app and kiosk interface
   src/core/       platform-independent analysis, feedback, voice, session, sync logic (+ tests)
-  src/platform/   adapters: camera, MediaPipe, speech + storage (web and Capacitor), overlay
+  src/platform/   browser adapters: camera, MediaPipe, speech, storage, overlay
   src/features/   monitoring pipeline + session hook
   src/api/        HTTP client (token refresh) and the API contract (services.js)
   src/pages/      screens (patient + therapist)
 database/   one-time MySQL database/user script
-docs/       analysis, mobile plan, implementation notes, original architecture notes
+docs/       analysis, implementation notes, original architecture notes
 ai-service/, edge-device/   optional legacy Python components
 ```

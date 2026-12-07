@@ -35,10 +35,8 @@ app:
     access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
     refresh-token-days: ${JWT_REFRESH_TOKEN_DAYS:14}
   cors:
-    # Comma-separated origin patterns. capacitor://localhost and http://localhost are the
-    # origins a Capacitor-wrapped mobile build uses on iOS / Android (Capacitor 6+ Android
-    # defaults to https://localhost); 127.0.0.1:4173 is the UNO Q local kiosk origin.
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,capacitor://localhost,http://localhost,https://localhost}
+    # Comma-separated origins for Vite development and the UNO Q local kiosk.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
   ai-service:
     base-url: ${AI_SERVICE_URL:http://localhost:5001}
   device:

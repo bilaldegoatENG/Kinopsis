@@ -1,5 +1,5 @@
 // Copies the MediaPipe WASM runtime into public/ and downloads the Pose Landmarker model,
-// so the app works from localhost (and later inside a Capacitor WebView) without a CDN.
+// so the app works from localhost without a CDN.
 // Runs automatically before `npm run dev` / `npm run build`; safe to re-run.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -1,8 +1,7 @@
 // MediaPipe Pose Landmarker topology (33 landmarks). "left"/"right" are the PERSON's sides,
 // not the screen's: in a mirrored selfie preview the person's left arm appears on the right.
 //
-// Everything under src/core is plain JavaScript with no DOM / browser APIs, so it can be
-// reused unchanged in a Capacitor WebView or a React Native JS runtime.
+// Everything under src/core is plain JavaScript with no DOM / browser APIs.
 
 export const LANDMARK = Object.freeze({
   nose: 0,

@@ -1,5 +1,5 @@
 // localStorage wrapper that never throws (private mode, blocked storage, quota) and falls
-// back to memory. The Capacitor app uses nativeStorage.js (Preferences) instead; see index.js.
+// back to memory.
 
 import { memoryStorage } from "../../core/sync/offlineQueue.js";
 

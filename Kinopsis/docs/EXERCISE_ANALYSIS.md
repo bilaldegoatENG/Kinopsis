@@ -35,8 +35,7 @@ speech engine adapter                     src/platform/speech/webSpeechEngine.js
 ```
 
 Everything in `src/core/` is plain JavaScript with no browser APIs, so it is shared
-unchanged by the web app, a Capacitor build, or a React Native app. Only the four
-`src/platform/*` adapters are platform specific. The loop that wires them together for the
+unchanged by the web app. Only the `src/platform/*` adapters depend on browser APIs. The loop that wires them together for the
 browser is `src/features/monitoring/MonitoringPipeline.js`.
 
 No network round trip is involved between a frame and the spoken instruction. The backend

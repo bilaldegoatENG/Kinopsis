@@ -11,6 +11,15 @@ fi
 
 if [ "$(id -u)" -eq 0 ]; then sudo_cmd=""; else sudo_cmd="sudo"; fi
 
+if ! command -v nmcli >/dev/null 2>&1; then
+  echo "NetworkManager (nmcli) is required for the real Wi-Fi chooser; install aborted." >&2
+  exit 1
+fi
+if ! command -v zenity >/dev/null 2>&1 || ! command -v onboard >/dev/null 2>&1; then
+  "$sudo_cmd" apt-get update
+  "$sudo_cmd" apt-get install -y zenity onboard
+fi
+
 if [ "$(id -u)" -eq 0 ]; then
   install -d -o "$user_name" -g "$user_name" "$home_dir/physio-web"
 else
@@ -36,6 +45,7 @@ printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n' "$user_name" |
 bin_dir="$home_dir/.local/bin"
 autostart_dir="$home_dir/.config/autostart"
 mkdir -p "$bin_dir" "$autostart_dir"
+install -m 755 "$(dirname "$0")/wifi-setup.py" "$bin_dir/kinopsis-wifi-setup.py"
 cat > "$bin_dir/start-kinopsis-kiosk.sh" <<'KIOSK_SCRIPT'
 #!/bin/sh
 set -eu
@@ -47,6 +57,9 @@ while [ "$tries" -lt 120 ]; do
   sleep 1
 done
 [ "$tries" -lt 120 ] || exit 1
+if [ -x "$HOME/.local/bin/kinopsis-wifi-setup.py" ]; then
+  /usr/bin/python3 "$HOME/.local/bin/kinopsis-wifi-setup.py" || true
+fi
 browser=""
 for candidate in chromium chromium-browser; do
   if command -v "$candidate" >/dev/null 2>&1; then browser=$(command -v "$candidate"); break; fi
