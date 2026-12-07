@@ -1,5 +1,4 @@
-// Typed-by-convention API contract. Every backend call goes through here, so a mobile app
-// (or a future TypeScript client) has one file describing the endpoints it consumes.
+// Typed-by-convention API contract: one place describing the endpoints the web app consumes.
 import client from "./client";
 
 const data = (request) => request.then((response) => response.data);

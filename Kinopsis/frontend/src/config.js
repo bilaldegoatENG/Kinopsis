@@ -2,14 +2,12 @@
 // VITE_API_BASE_URL to the machine/server the browser can reach.
 
 const env = import.meta.env;
-
-if (env.PROD && !env.VITE_API_BASE_URL) {
-  // A production bundle without an API URL would call localhost on the user's own machine.
-  console.error("VITE_API_BASE_URL was not set at build time; the app cannot reach the API.");
-}
+const configuredApiBase = env.VITE_API_BASE_URL || (env.PROD ? "/api" : "http://localhost:8080/api");
+const trimmedApiBase = configuredApiBase.replace(/\/+$/, "");
+const apiBaseUrl = /\/api$/i.test(trimmedApiBase) ? trimmedApiBase : `${trimmedApiBase}/api`;
 
 export const config = Object.freeze({
-  apiBaseUrl: (env.VITE_API_BASE_URL || "http://localhost:8080/api").replace(/\/$/, ""),
+  apiBaseUrl,
   // MediaPipe assets are served from public/ by default (see scripts/setup-mediapipe.mjs);
   // the CDN URLs are used only as a fallback when the local copy is missing.
   mediapipeWasmPath: env.VITE_MEDIAPIPE_WASM_PATH || `${env.BASE_URL}mediapipe/wasm`,

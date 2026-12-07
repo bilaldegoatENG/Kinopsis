@@ -1,0 +1,10 @@
+polkit.addRule(function(action, subject) {
+  if (subject.user == "__KINOPSIS_USER__" && [
+    "org.freedesktop.NetworkManager.enable-disable-network",
+    "org.freedesktop.NetworkManager.enable-disable-wifi",
+    "org.freedesktop.NetworkManager.network-control",
+    "org.freedesktop.NetworkManager.settings.modify.system"
+  ].indexOf(action.id) >= 0) {
+    return polkit.Result.YES;
+  }
+});

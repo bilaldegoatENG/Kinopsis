@@ -33,6 +33,7 @@ import Users from "./pages/admin/Users";
 import Assignments from "./pages/admin/Assignments";
 import Activity from "./pages/admin/Activity";
 import TouchKeyboard from "./components/TouchKeyboard";
+import KioskDeviceSettings from "./components/KioskDeviceSettings";
 import { isKioskMode } from "./lib/kioskMode";
 
 const STAFF_ROLES = ["THERAPIST", "ADMIN"];
@@ -140,6 +141,7 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <AppRoutes />
+        <KioskDeviceSettings />
         <TouchKeyboard />
       </AuthProvider>
     </ThemeProvider>
