@@ -43,7 +43,7 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
         <dependency>
-            <!-- Welcome emails with sign-in details (optional: only used when SMTP is configured). -->
+            <!-- SMTP email delivery fallback; Resend HTTPS email delivery uses the web client. -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>

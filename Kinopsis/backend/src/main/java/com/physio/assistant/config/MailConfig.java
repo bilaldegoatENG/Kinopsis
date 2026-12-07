@@ -10,8 +10,8 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import java.util.Properties;
 
 /**
- * SMTP for welcome emails. Created only when MAIL_HOST is set (environment or backend/.env);
- * otherwise there is no mail sender and AccountEmailService skips sending.
+ * SMTP fallback for account emails. Created only when MAIL_HOST is set (environment or backend/.env);
+ * Resend HTTPS API delivery is handled by AccountEmailService when RESEND_API_KEY is configured.
  *
  * Gmail example: MAIL_HOST=smtp.gmail.com, MAIL_PORT=587, MAIL_USERNAME=you@gmail.com,
  * MAIL_PASSWORD=<an App Password>, MAIL_FROM=you@gmail.com.

@@ -122,8 +122,26 @@ validation passes.
 ## Email delivery (optional)
 
 When an administrator or physiotherapist creates an account, the new user can receive an email
-with sign-in details. Password recovery codes also use this SMTP configuration when email is
-selected. Set these backend variables:
+with sign-in details. Password recovery codes also use this configuration when email is selected.
+For Render Free, use the Resend HTTPS API: Render blocks outbound SMTP ports 25, 465 and 587 on
+Free web services, but HTTPS API requests use port 443. Resend currently offers a free transactional
+tier with usage limits. Add a sender domain to Resend and publish the DNS records it provides before
+sending to users. Set these backend variables in Render:
+
+| Variable | Value |
+|---|---|
+| `RESEND_API_KEY` | API key created in the Resend dashboard |
+| `RESEND_FROM` | Sender address on a domain verified with Resend, e.g. `Kinopsis <noreply@example.com>` |
+| `APP_PUBLIC_URL` | Your deployed website URL, e.g. `https://kinopsis.vercel.app` |
+
+When `RESEND_API_KEY` is set, account welcome, administrator password-reset and one-time recovery
+emails use Resend's HTTPS API. This takes precedence over SMTP. The sender domain must be verified
+in Resend; the `onboarding@resend.dev` test sender is restricted and is not suitable for arbitrary
+patient addresses. `RESEND_FROM` is separate from `MAIL_FROM`, so an existing Gmail SMTP sender is
+not mistakenly used as an unverified Resend sender.
+
+SMTP remains supported for local development and hosts/plans that allow outbound SMTP. Set these
+backend variables only if using SMTP:
 
 | Variable | Example |
 |---|---|
@@ -134,9 +152,9 @@ selected. Set these backend variables:
 | `MAIL_FROM` | the sender address (defaults to `GMAIL_USERNAME`) |
 | `APP_PUBLIC_URL` | your Vercel address, e.g. `https://physio.vercel.app` |
 
-`MAIL_USERNAME` and `MAIL_PASSWORD` remain supported as aliases. Configure these values in the
-hosting provider's secret settings; never commit the app password. Without `MAIL_HOST` no email
-is sent and the app tells staff to share the details themselves.
+`MAIL_USERNAME` and `MAIL_PASSWORD` remain supported as aliases. Configure secrets only in the
+hosting provider; never commit an app password or API key. If neither Resend nor SMTP is configured,
+no email is sent and the app reports that email delivery is unavailable.
 
 ## Usernames, phone numbers and existing accounts (V6)
 
