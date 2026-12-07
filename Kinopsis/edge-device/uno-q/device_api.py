@@ -97,18 +97,75 @@ def wifi_scan():
     return sorted(networks.values(), key=lambda n: (-n["signal"], n["ssid"].casefold()))
 
 
+def _wifi_profiles_for_ssid(ssid):
+    """Return (name, uuid) of saved Wi-Fi profiles whose SSID is exactly `ssid`.
+
+    `nmcli connection show` (list mode) only accepts general columns such as NAME,UUID,TYPE;
+    asking it for 802-11-wireless.ssid fails with "invalid field". So list the Wi-Fi
+    profiles first, then read each profile's SSID individually.
+    """
+    result = run(["nmcli", "--terse", "--escape", "yes", "--fields", "NAME,UUID,TYPE", "connection", "show"])
+    if result.returncode:
+        raise DeviceError(result.stderr.strip() or "NetworkManager could not inspect saved Wi-Fi profiles.", 503)
+    profiles = []
+    for row in result.stdout.splitlines():
+        fields = split_nmcli_row(row)
+        if len(fields) < 3 or fields[2] not in ("802-11-wireless", "wifi"):
+            continue
+        name, profile_uuid = fields[0], fields[1]
+        detail = run(["nmcli", "--escape", "no", "--get-values", "802-11-wireless.ssid",
+                      "connection", "show", "uuid", profile_uuid], timeout=10)
+        if detail.returncode == 0 and detail.stdout.rstrip("\r\n") == ssid:
+            profiles.append((name, profile_uuid))
+    return profiles
+
+
+def _key_management(security):
+    normalized = security.upper()
+    if "EAP" in normalized or "802.1X" in normalized:
+        raise DeviceError("This kiosk Wi-Fi setup supports personal Wi-Fi passwords, not enterprise sign-in.")
+    if "WPA3" in normalized and "WPA2" not in normalized:
+        return "sae"
+    if "WPA" in normalized:
+        return "wpa-psk"
+    return None
+
+
 def wifi_connect(payload):
     ssid = payload.get("ssid")
     password = payload.get("password", "")
+    security = payload.get("security", "")
     if not isinstance(ssid, str) or not ssid or len(ssid) > 128 or "\x00" in ssid:
         raise DeviceError("Choose a valid Wi-Fi network.")
     if not isinstance(password, str) or len(password) > 256 or "\x00" in password:
         raise DeviceError("The Wi-Fi password is invalid.")
-    _wifi_device()
-    args = ["nmcli", "--wait", "40", "device", "wifi", "connect", ssid]
-    if password:
-        args.extend(["password", password])
-    result = run(args, timeout=50)
+    if not isinstance(security, str):
+        raise DeviceError("The selected Wi-Fi security type is invalid.")
+    device, *_ = _wifi_device()
+    key_mgmt = _key_management(security)
+
+    if key_mgmt:
+        if not password:
+            raise DeviceError("Enter the Wi-Fi password for this secured network.")
+        # Remove profiles for this exact SSID before creating a complete one. NetworkManager
+        # can otherwise reuse a profile created on the first connect with key-mgmt unset,
+        # causing every later reconnect to fail with a missing-property error.
+        for _name, profile_uuid in _wifi_profiles_for_ssid(ssid):
+            deleted = run(["nmcli", "connection", "delete", "uuid", profile_uuid], timeout=20)
+            if deleted.returncode:
+                raise DeviceError((deleted.stderr or deleted.stdout or "Could not replace the saved Wi-Fi profile.").strip(), 503)
+        profile_name = "Kinopsis Wi-Fi " + ssid
+        created = run([
+            "nmcli", "connection", "add", "type", "wifi", "ifname", device,
+            "con-name", profile_name, "ssid", ssid,
+            "wifi-sec.key-mgmt", key_mgmt, "wifi-sec.psk", password,
+        ], timeout=20)
+        if created.returncode:
+            raise DeviceError((created.stderr or created.stdout or "Could not create a secured Wi-Fi profile.").strip(), 503)
+        result = run(["nmcli", "--wait", "40", "connection", "up", "id", profile_name], timeout=50)
+    else:
+        args = ["nmcli", "--wait", "40", "device", "wifi", "connect", ssid, "ifname", device]
+        result = run(args, timeout=50)
     if result.returncode:
         raise DeviceError((result.stderr or result.stdout or "NetworkManager could not connect.").strip(), 400)
     return wifi_status()
