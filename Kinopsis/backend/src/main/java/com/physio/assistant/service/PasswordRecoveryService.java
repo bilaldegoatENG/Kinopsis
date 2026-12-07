@@ -8,9 +8,6 @@ import com.physio.assistant.repository.PasswordResetCodeRepository;
 import com.physio.assistant.repository.UserRepository;
 import com.physio.assistant.security.AuthPrincipal;
 import com.physio.assistant.security.RateLimiter;
-import com.physio.assistant.sms.SmsSender;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,9 +28,9 @@ import java.util.Optional;
 /**
  * Self-service password recovery on the website:
  *
- *   1. request: username + channel (SMS or EMAIL). A 6-digit code is sent to the phone number or
- *      email on file. The answer is identical whether or not the account exists, has that
- *      contact method, or has hit a limit, so the endpoint cannot be used to discover accounts.
+ *   1. request: username. A 6-digit code is sent to the email address on file. The answer is
+ *      identical whether or not the account exists, has an email, or has hit a limit, so the
+ *      endpoint cannot be used to discover accounts.
  *   2. verify:  username + code. Returns a short-lived reset token.
  *   3. reset:   reset token + new password. The old password stops working at once, every
  *      session is signed out, and every outstanding code is invalidated.
@@ -46,8 +43,6 @@ import java.util.Optional;
  */
 @Service
 public class PasswordRecoveryService {
-
-    private static final Logger log = LoggerFactory.getLogger(PasswordRecoveryService.class);
 
     static final int CODE_VALID_MINUTES = 5;
     static final int MAX_ATTEMPTS = 5;
@@ -65,7 +60,6 @@ public class PasswordRecoveryService {
     private final AuthService authService;
     private final AuditService auditService;
     private final AccountEmailService emailService;
-    private final SmsSender smsSender;
     private final byte[] hmacKey;
     private final SecureRandom random = new SecureRandom();
 
@@ -78,7 +72,7 @@ public class PasswordRecoveryService {
 
     public PasswordRecoveryService(UserRepository userRepository, PasswordResetCodeRepository codeRepository,
                                    PasswordEncoder passwordEncoder, AuthService authService, AuditService auditService,
-                                   AccountEmailService emailService, SmsSender smsSender,
+                                   AccountEmailService emailService,
                                    @Value("${app.recovery.secret:${app.jwt.secret}}") String secret) {
         this.userRepository = userRepository;
         this.codeRepository = codeRepository;
@@ -86,25 +80,20 @@ public class PasswordRecoveryService {
         this.authService = authService;
         this.auditService = auditService;
         this.emailService = emailService;
-        this.smsSender = smsSender;
         this.hmacKey = ("kinopsis-password-recovery:" + secret).getBytes(StandardCharsets.UTF_8);
     }
 
     /** Channels the server can deliver at all (a configuration fact, the same for every user). */
     public RecoveryChannels channels() {
-        return new RecoveryChannels(smsSender.isAvailable(), emailService.isAvailable());
+        return new RecoveryChannels(emailService.isAvailable());
     }
 
     // ---------------------------------------------------------------- 1. request a code
 
     @Transactional
     public RecoveryRequested request(RecoveryRequest req, String clientIp) {
-        boolean sms = PasswordResetCode.SMS.equals(req.channel());
-        if (sms && !smsSender.isAvailable()) {
-            throw ApiException.badField("channel", "Text messages are not available right now. Choose email, or contact your clinic.");
-        }
-        if (!sms && !emailService.isAvailable()) {
-            throw ApiException.badField("channel", "Email is not available right now. Choose text message, or contact your clinic.");
+        if (!emailService.isAvailable()) {
+            throw ApiException.badField("username", "Password recovery by email is not available right now. Contact your clinic.");
         }
         String username = UsernameRules.normalize(req.username());
         if (!requestsByIp.tryAcquire(clientIp)) {
@@ -116,20 +105,17 @@ public class PasswordRecoveryService {
 
         userRepository.findByUsername(username)
                 .filter(u -> u.getStatus() == User.Status.ACTIVE)
-                .ifPresent(user -> issueCode(user, sms, clientIp));
+                .ifPresent(user -> issueCode(user, clientIp));
 
-        String where = sms ? "a phone number" : "an email address";
-        return new RecoveryRequested("If this username has " + where + " on file, we have sent a 6-digit code to it. "
+        return new RecoveryRequested("If this username has an email address on file, we have sent a 6-digit code to it. "
                 + "It expires in " + CODE_VALID_MINUTES + " minutes.", RESEND_AFTER_SECONDS, CODE_VALID_MINUTES);
     }
 
-    private void issueCode(User user, boolean sms, String clientIp) {
-        String destination = sms ? user.getPhone() : user.getEmail();
-        if (destination == null || (sms && !PhoneNumbers.isE164(destination))) return;
+    private void issueCode(User user, String clientIp) {
+        String destination = user.getEmail();
+        if (destination == null || destination.isBlank()) return;
         LocalDateTime now = LocalDateTime.now();
         if (codeRepository.countByUserIdAndCreatedAtAfter(user.getId(), now.minus(CODE_WINDOW)) >= MAX_CODES_PER_WINDOW) {
-            log.info("Recovery code for user #{} not sent: limit of {} codes per {} minutes reached.",
-                    user.getId(), MAX_CODES_PER_WINDOW, CODE_WINDOW.toMinutes());
             return;
         }
         codeRepository.consumeAllForUser(user.getId(), now); // a new code replaces any previous one
@@ -137,25 +123,13 @@ public class PasswordRecoveryService {
         String code = String.format("%06d", random.nextInt(1_000_000));
         PasswordResetCode record = new PasswordResetCode();
         record.setUser(user);
-        record.setChannel(sms ? PasswordResetCode.SMS : PasswordResetCode.EMAIL);
+        record.setChannel(PasswordResetCode.EMAIL);
         record.setCodeHash(hmac("code:" + user.getId() + ":" + code));
         record.setExpiresAt(now.plusMinutes(CODE_VALID_MINUTES));
         record.setRequestIp(clientIp);
         codeRepository.save(record);
 
-        boolean delivered;
-        if (sms) {
-            try {
-                smsSender.send(destination, "Your Kinopsis verification code is " + code + ". It expires in "
-                        + CODE_VALID_MINUTES + " minutes. Never share it.");
-                delivered = true;
-            } catch (SmsSender.SmsDeliveryException e) {
-                log.warn("Recovery SMS for user #{} failed: {}", user.getId(), e.getMessage());
-                delivered = false;
-            }
-        } else {
-            delivered = emailService.sendRecoveryCode(user, code, CODE_VALID_MINUTES);
-        }
+        boolean delivered = emailService.sendRecoveryCode(user, code, CODE_VALID_MINUTES);
         if (!delivered) record.setConsumedAt(now); // never leave a usable code nobody received
     }
 

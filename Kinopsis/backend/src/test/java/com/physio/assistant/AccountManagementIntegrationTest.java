@@ -4,14 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.physio.assistant.entity.User;
 import com.physio.assistant.repository.UserRepository;
-import com.physio.assistant.sms.SmsSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,12 +27,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,15 +49,11 @@ class AccountManagementIntegrationTest {
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
-    /** Captures recovery SMS instead of sending them. */
-    @MockBean SmsSender smsSender;
-
     private String admin;
     private long adminId;
 
     @BeforeEach
     void setUp() throws Exception {
-        when(smsSender.isAvailable()).thenReturn(true);
         User a = createUser("Ada", "Admin" + suffix(), User.Role.ADMIN);
         adminId = a.getId();
         admin = loginToken(a.getUsername(), PASSWORD);
@@ -207,71 +196,6 @@ class AccountManagementIntegrationTest {
         String details = jdbc.queryForObject("SELECT details FROM audit_logs WHERE action = 'PASSWORD_RESET_BY_ADMIN' AND entity_id = ?",
                 String.class, u.getId());
         assertThat(details).doesNotContain(temporary);
-    }
-
-    // ================================================================== Feature 4B: recovery by code
-
-    @Test
-    void passwordRecoveryBySmsCode() throws Exception {
-        User u = createUser("Lost", "Password" + suffix(), User.Role.PATIENT);
-        JsonNode oldSession = read(call(post("/api/auth/login"), null, Map.of("username", u.getUsername(), "password", PASSWORD)));
-
-        JsonNode channels = read(call(get("/api/auth/password-recovery/channels"), null, null));
-        assertThat(channels.get("sms").asBoolean()).isTrue();
-        assertThat(channels.get("email").asBoolean()).isFalse(); // no SMTP in tests
-        call(post("/api/auth/password-recovery/request"), null, Map.of("username", u.getUsername(), "channel", "EMAIL"))
-                .andExpect(status().isBadRequest());
-
-        // Same answer for an existing and an unknown username.
-        String known = call(post("/api/auth/password-recovery/request"), null, Map.of("username", u.getUsername(), "channel", "SMS"))
-                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
-        String unknown = call(post("/api/auth/password-recovery/request"), null, Map.of("username", "ghost." + suffix(), "channel", "SMS"))
-                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(known)).isEqualTo(json.readTree(unknown));
-        String code = sentCode(u.getPhone());
-
-        // Resending within a minute is refused (also the same for unknown usernames).
-        call(post("/api/auth/password-recovery/request"), null, Map.of("username", u.getUsername(), "channel", "SMS"))
-                .andExpect(status().isTooManyRequests());
-
-        call(post("/api/auth/password-recovery/verify"), null, Map.of("username", u.getUsername(), "code", wrong(code)))
-                .andExpect(status().isBadRequest());
-        String resetToken = read(call(post("/api/auth/password-recovery/verify"), null, Map.of("username", u.getUsername(), "code", code))
-                .andExpect(status().isOk())).get("resetToken").asText();
-        // Single use: the code cannot be verified twice.
-        call(post("/api/auth/password-recovery/verify"), null, Map.of("username", u.getUsername(), "code", code))
-                .andExpect(status().isBadRequest());
-
-        call(post("/api/auth/password-recovery/reset"), null, Map.of("resetToken", resetToken, "newPassword", "short"))
-                .andExpect(status().isBadRequest());
-        call(post("/api/auth/password-recovery/reset"), null, Map.of("resetToken", resetToken, "newPassword", "Recovered123"))
-                .andExpect(status().isNoContent());
-        call(post("/api/auth/password-recovery/reset"), null, Map.of("resetToken", resetToken, "newPassword", "Again12345"))
-                .andExpect(status().isBadRequest());
-
-        // Old password and every existing session are gone; the new password works.
-        call(post("/api/auth/login"), null, Map.of("username", u.getUsername(), "password", PASSWORD)).andExpect(status().isUnauthorized());
-        call(get("/api/users/me"), oldSession.get("token").asText(), null).andExpect(status().isUnauthorized());
-        call(post("/api/auth/refresh"), null, Map.of("refreshToken", oldSession.get("refreshToken").asText())).andExpect(status().isUnauthorized());
-        call(post("/api/auth/login"), null, Map.of("username", u.getUsername(), "password", "Recovered123")).andExpect(status().isOk());
-
-        // Codes are stored hashed, never in clear.
-        List<String> hashes = jdbc.queryForList("SELECT code_hash FROM password_reset_codes WHERE user_id = ?", String.class, u.getId());
-        assertThat(hashes).isNotEmpty().allSatisfy(h -> assertThat(h).hasSize(64).doesNotContain(code));
-    }
-
-    @Test
-    void aRecoveryCodeDiesAfterFiveWrongAttempts() throws Exception {
-        User u = createUser("Guess", "Code" + suffix(), User.Role.PATIENT);
-        call(post("/api/auth/password-recovery/request"), null, Map.of("username", u.getUsername(), "channel", "SMS"))
-                .andExpect(status().isAccepted());
-        String code = sentCode(u.getPhone());
-        for (int i = 0; i < 5; i++) {
-            call(post("/api/auth/password-recovery/verify"), null, Map.of("username", u.getUsername(), "code", wrong(code)))
-                    .andExpect(status().isBadRequest());
-        }
-        call(post("/api/auth/password-recovery/verify"), null, Map.of("username", u.getUsername(), "code", code))
-                .andExpect(status().isBadRequest());
     }
 
     // ================================================================== Feature 6: patient profile permissions
@@ -460,19 +384,6 @@ class AccountManagementIntegrationTest {
             if ("shoulder_abduction_bilateral".equals(exercise.path("analyzerKey").asText())) return exercise.get("id").asLong();
         }
         throw new AssertionError("Shoulder Raise exercise missing");
-    }
-
-    /** The 6-digit code in the last SMS sent to the number. */
-    private String sentCode(String phone) {
-        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(smsSender, atLeastOnce()).send(eq(phone), text.capture());
-        Matcher m = Pattern.compile("(\\d{6})").matcher(text.getValue());
-        assertThat(m.find()).isTrue();
-        return m.group(1);
-    }
-
-    private static String wrong(String code) {
-        return code.equals("000000") ? "111111" : "000000";
     }
 
     private ResultActions call(MockHttpServletRequestBuilder req, String token, Object body) throws Exception {

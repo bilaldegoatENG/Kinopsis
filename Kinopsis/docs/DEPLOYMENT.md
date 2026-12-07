@@ -186,26 +186,12 @@ Migration V6 adds usernames and makes the phone number required in the app:
   cleared value is in the audit log as `PHONE_CLEARED_BY_MIGRATION`).
 * Email becomes optional. Existing email addresses are kept.
 
-## Password reset codes by SMS or email (optional)
+## Password reset codes by email
 
-"Forgot your password?" on the website sends a 6-digit code, valid for 5 minutes and usable once,
-by SMS or by email. A channel is only offered when it is configured; with neither, the page tells
-people to contact their clinic, and an administrator can reset the password under **Users**.
-
-* Email uses the mail settings above.
-* SMS uses Twilio. Set on the backend:
-
-| Variable | Value |
-|---|---|
-| `SMS_PROVIDER` | `twilio` |
-| `TWILIO_ACCOUNT_SID` | from the Twilio console (`AC...`) |
-| `TWILIO_AUTH_TOKEN` | from the Twilio console |
-| `TWILIO_FROM_NUMBER` | a Twilio number able to send SMS to your country, e.g. `+1...`, **or** |
-| `TWILIO_MESSAGING_SERVICE_SID` | a Messaging Service (`MG...`), recommended for alphanumeric sender IDs |
-
-`SMS_PROVIDER=log` writes codes to the server log instead of sending them. It is for local
-development only and the server refuses to start with it under the `postgres` profile.
-`RECOVERY_SECRET` (optional) is the key used to hash codes; it defaults to `JWT_SECRET`.
+"Forgot your password?" sends a 6-digit code to the email address on the account. Codes expire
+after 5 minutes and can be used once. Recovery uses the email settings above; if email is not
+configured, the page asks users to contact their clinic. `RECOVERY_SECRET` (optional) is the key
+used to hash codes; it defaults to `JWT_SECRET`.
 
 Accounts created by staff, or whose password an administrator reset, must choose their own
 password at their next sign-in **on the website or app** before anything else works. This also

@@ -15,10 +15,10 @@ export const authApi = {
   logout: (refreshToken) => data(client.post("/auth/logout", { refreshToken })),
 };
 
-/** "Forgot password": a one-time code by SMS or email, then a new password. No sign-in needed. */
+/** "Forgot password": a one-time code by email, then a new password. No sign-in needed. */
 export const recoveryApi = {
   channels: () => data(client.get("/auth/password-recovery/channels")),
-  request: (username, channel) => data(client.post("/auth/password-recovery/request", { username, channel })),
+  request: (username) => data(client.post("/auth/password-recovery/request", { username })),
   verify: (username, code) => data(client.post("/auth/password-recovery/verify", { username, code })),
   reset: (resetToken, newPassword) => data(client.post("/auth/password-recovery/reset", { resetToken, newPassword })),
 };

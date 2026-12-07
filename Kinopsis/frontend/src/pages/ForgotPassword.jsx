@@ -8,23 +8,17 @@ import PasswordInput from "../components/PasswordInput";
 import { passwordError } from "../lib/validation";
 import { isKioskMode } from "../lib/kioskMode";
 
-const CHANNEL_LABELS = {
-  SMS: { title: "Text message (SMS)", hint: "To the phone number on your account" },
-  EMAIL: { title: "Email", hint: "To the email address on your account, if you have one" },
-};
-
 /**
- * Three steps: ask for a code by SMS or email, enter the
+ * Three steps: request an email code, enter the
  * 6-digit code, choose a new password. The server answers the same way whether or not the
  * username exists, so this page never says whether an account was found.
  */
 export default function ForgotPassword() {
   const kioskMode = isKioskMode();
   const location = useLocation();
-  const [channels, setChannels] = useState({ loading: true, sms: false, email: false, error: null });
+  const [channels, setChannels] = useState({ loading: true, email: false, error: null });
   const [step, setStep] = useState("request"); // request | verify | reset | done
   const [username, setUsername] = useState(location.state?.username || "");
-  const [channel, setChannel] = useState("");
   const [code, setCode] = useState("");
   const [resetToken, setResetToken] = useState(null);
   const [pw, setPw] = useState({ newPassword: "", confirm: "" });
@@ -37,10 +31,9 @@ export default function ForgotPassword() {
     recoveryApi.channels()
       .then((c) => {
         if (cancelled) return;
-        setChannels({ loading: false, sms: !!c.sms, email: !!c.email, error: null });
-        setChannel(c.sms ? "SMS" : c.email ? "EMAIL" : "");
+        setChannels({ loading: false, email: !!c.email, error: null });
       })
-      .catch((err) => !cancelled && setChannels({ loading: false, sms: false, email: false, error: errorMessage(err) }));
+      .catch((err) => !cancelled && setChannels({ loading: false, email: false, error: errorMessage(err) }));
     return () => {
       cancelled = true;
     };
@@ -56,11 +49,10 @@ export default function ForgotPassword() {
     e?.preventDefault();
     const fields = {};
     if (!username.trim()) fields.username = "Enter your username";
-    if (!channel) fields.channel = "Choose how to receive the code";
     if (Object.keys(fields).length) return setState({ busy: false, error: null, info: null, fields });
     setState({ busy: true, error: null, info: null, fields: {} });
     try {
-      const r = await recoveryApi.request(username.trim(), channel);
+      const r = await recoveryApi.request(username.trim());
       setValidMinutes(r.codeValidMinutes || 5);
       setCooldown(r.resendAfterSeconds || 60);
       setCode("");
@@ -68,7 +60,7 @@ export default function ForgotPassword() {
       setState({ busy: false, error: null, info: r.message, fields: {} });
     } catch (err) {
       const fields = fieldErrors(err);
-      setState({ busy: false, error: fields.channel ? null : errorMessage(err), info: null, fields });
+      setState({ busy: false, error: errorMessage(err), info: null, fields });
     }
   }
 
@@ -130,7 +122,7 @@ export default function ForgotPassword() {
     return <AuthShell title="Reset your password" footer={footer}><Spinner /></AuthShell>;
   }
 
-  if (!channels.sms && !channels.email) {
+  if (!channels.email) {
     return (
       <AuthShell title="Reset your password" footer={footer}>
         <div className="alert warning" role="status">
@@ -172,9 +164,8 @@ export default function ForgotPassword() {
   }
 
   if (step === "verify") {
-    const where = channel === "SMS" ? "by text message" : "by email";
     return (
-      <AuthShell title="Enter your code" subtitle={`If the details match an account, we sent a 6-digit code ${where}. It expires in ${validMinutes} minutes.`} footer={footer}>
+      <AuthShell title="Enter your code" subtitle={`If the details match an account, we sent a 6-digit code by email. It expires in ${validMinutes} minutes.`} footer={footer}>
         {progress}
         <form onSubmit={verifyCode} noValidate>
           <Field label="Verification code" htmlFor="fp-code" error={state.fields.code}>
@@ -188,7 +179,7 @@ export default function ForgotPassword() {
             <button type="button" className="btn ghost sm" onClick={() => requestCode()} disabled={state.busy || cooldown > 0}>
               {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
             </button>
-            <button type="button" className="btn ghost sm" onClick={startOver}>Use another method</button>
+            <button type="button" className="btn ghost sm" onClick={startOver}>Start over</button>
           </div>
         </form>
       </AuthShell>
@@ -203,19 +194,7 @@ export default function ForgotPassword() {
           <input id="fp-user" className={`input ${state.fields.username ? "invalid" : ""}`} inputMode={kioskMode ? "none" : undefined} autoComplete="username" autoCapitalize="none"
             autoCorrect="off" spellCheck={false} autoFocus={!username} value={username} onChange={(e) => setUsername(e.target.value)} />
         </Field>
-        <fieldset className="channel-options">
-          <legend>Send the code by</legend>
-          {["SMS", "EMAIL"].filter((c) => (c === "SMS" ? channels.sms : channels.email)).map((c) => (
-            <label key={c} className="channel-option">
-              <input type="radio" name="channel" value={c} checked={channel === c} onChange={() => setChannel(c)} />
-              <span className="account-text">
-                <strong>{CHANNEL_LABELS[c].title}</strong>
-                <span>{CHANNEL_LABELS[c].hint}</span>
-              </span>
-            </label>
-          ))}
-          {state.fields.channel && <span className="danger-text small" role="alert">{state.fields.channel}</span>}
-        </fieldset>
+        <p className="small muted mb-14">If this username has an email address on file, we’ll send the code there.</p>
         {state.error && <div className="alert error mb-14" role="alert">{state.error}</div>}
         <button type="submit" className="btn block lg" disabled={state.busy}>{state.busy ? "Sending…" : "Send code"}</button>
       </form>

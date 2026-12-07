@@ -33,13 +33,10 @@ public class AuthDtos {
 
     // ---------------------------------------------------------------- password recovery
 
-    /** Which recovery channels this server can deliver right now (not per account). */
-    public record RecoveryChannels(boolean sms, boolean email) {}
+    /** Whether the configured recovery email service is available. */
+    public record RecoveryChannels(boolean email) {}
 
-    public record RecoveryRequest(
-            @NotBlank(message = "Enter your username") @Size(max = 255) String username,
-            @NotBlank @Pattern(regexp = "SMS|EMAIL", message = "Choose SMS or email") String channel
-    ) {}
+    public record RecoveryRequest(@NotBlank(message = "Enter your username") @Size(max = 255) String username) {}
 
     /** Always the same for existing and unknown usernames. */
     public record RecoveryRequested(String message, int resendAfterSeconds, int codeValidMinutes) {}

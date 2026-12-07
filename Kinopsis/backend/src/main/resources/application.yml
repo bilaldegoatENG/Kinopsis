@@ -70,14 +70,6 @@ app:
   # Phone numbers typed without a country code are read in this region (ISO 3166 code).
   phone:
     default-region: ${PHONE_DEFAULT_REGION:LB}
-  # SMS for password recovery codes (see sms/SmsConfig.java): none | log (development only) | twilio.
-  sms:
-    provider: ${SMS_PROVIDER:none}
-    twilio:
-      account-sid: ${TWILIO_ACCOUNT_SID:}
-      auth-token: ${TWILIO_AUTH_TOKEN:}
-      from-number: ${TWILIO_FROM_NUMBER:}
-      messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
   recovery:
     # Key for hashing recovery codes. Defaults to JWT_SECRET; set a separate value to rotate them independently.
     secret: ${RECOVERY_SECRET:${JWT_SECRET:}}

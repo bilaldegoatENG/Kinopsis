@@ -1,6 +1,6 @@
 # Kinopsis kiosk on the UNO Q
 
-The repository contains the kiosk-only startup screen, the touch keyboard, a local static-file server, a native NetworkManager Wi-Fi chooser, and a repeatable desktop startup installer. On boot, the chooser checks the actual NetworkManager state, lists nearby networks from `nmcli`, can connect to one, or lets the user continue offline. The kiosk splash then remains visible for five seconds and opens patient sign-in. No simulated network list is used.
+The repository contains the kiosk-only startup screen, the touch keyboard, a local static-file server, and a repeatable desktop startup installer. The kiosk splash remains visible for five seconds and then opens patient sign-in.
 
 ## Patient access and data flow
 
@@ -31,7 +31,7 @@ Copy the contents of `frontend/dist` to `/home/arduino/physio-web/`. Make the co
 bash edge-device/uno-q/install-kiosk.sh
 ```
 
-The installer requires NetworkManager (`nmcli`) and installs `zenity` plus the Onboard touch keyboard if needed. It enables local static serving on `127.0.0.1:4173`, replaces the earlier `physio-web.service` if it exists, disables the old single-patient `physio-sync.service`, configures LightDM auto-login for the desktop user, and adds the Chromium kiosk launcher to XFCE autostart. The launcher runs the native Wi-Fi chooser before Chromium; Onboard appears while entering a secured network password, and the kiosk's own touch keyboard handles patient sign-in/recovery. If it finds a matching Arduino App Lab desktop autostart entry, it adds a per-user hidden override instead of deleting the original. It asks for sudo only to install the Wi-Fi dialog dependencies and write LightDM/systemd configuration. Reboot after copying the new site files and running the installer.
+The installer enables local static serving on `127.0.0.1:4173`, replaces the earlier `physio-web.service` if it exists, disables the old single-patient `physio-sync.service`, configures LightDM auto-login for the desktop user, and adds the Chromium kiosk launcher to XFCE autostart. If it finds a matching Arduino App Lab desktop autostart entry, it adds a per-user hidden override instead of deleting the original. It asks for sudo only to write LightDM and systemd configuration. Reboot after copying the new site files and running the installer.
 
 ## Verify on the physical board
 

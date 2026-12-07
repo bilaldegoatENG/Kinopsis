@@ -15,7 +15,6 @@ import java.time.LocalDateTime;
 @Setter
 public class PasswordResetCode {
 
-    public static final String SMS = "SMS";
     public static final String EMAIL = "EMAIL";
 
     @Id
@@ -26,7 +25,7 @@ public class PasswordResetCode {
     @JoinColumn(name = "user_id")
     private User user;
 
-    /** SMS or EMAIL. */
+    /** Recovery code is delivered by email. */
     @Column(nullable = false, length = 10)
     private String channel;
 
