@@ -102,8 +102,8 @@ export default function Login() {
     }
   }
 
-  // Password recovery is a website page; the Android app and the shared kiosk send people to the website.
-  const footer = Capacitor.isNativePlatform() || kioskMode ? null : (
+  // The kiosk uses the same cloud recovery flow as the website; keep it reachable without staff.
+  const footer = Capacitor.isNativePlatform() ? null : (
     <p className="auth-foot">
       <Link to="/forgot-password" state={{ username: form.username }}>Forgot your password?</Link>
     </p>

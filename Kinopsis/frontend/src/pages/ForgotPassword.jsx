@@ -6,6 +6,7 @@ import { Field, Spinner } from "../components/ui";
 import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
 import { passwordError } from "../lib/validation";
+import { isKioskMode } from "../lib/kioskMode";
 
 const CHANNEL_LABELS = {
   SMS: { title: "Text message (SMS)", hint: "To the phone number on your account" },
@@ -13,11 +14,12 @@ const CHANNEL_LABELS = {
 };
 
 /**
- * "Forgot your password?" (website only). Three steps: ask for a code by SMS or email, enter the
+ * Three steps: ask for a code by SMS or email, enter the
  * 6-digit code, choose a new password. The server answers the same way whether or not the
  * username exists, so this page never says whether an account was found.
  */
 export default function ForgotPassword() {
+  const kioskMode = isKioskMode();
   const location = useLocation();
   const [channels, setChannels] = useState({ loading: true, sms: false, email: false, error: null });
   const [step, setStep] = useState("request"); // request | verify | reset | done
@@ -154,12 +156,12 @@ export default function ForgotPassword() {
         {progress}
         <form onSubmit={resetPassword} noValidate>
           <Field label="New password" htmlFor="fp-new" error={state.fields.newPassword} help="At least 8 characters, with a letter and a number.">
-            <PasswordInput id="fp-new" invalid={!!state.fields.newPassword} autoComplete="new-password" autoFocus
+            <PasswordInput id="fp-new" invalid={!!state.fields.newPassword} inputMode={kioskMode ? "none" : undefined} autoComplete="new-password" autoFocus
               value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
           </Field>
           <Field label="Confirm new password" htmlFor="fp-conf" error={pw.confirm !== pw.newPassword ? state.fields.confirm : null}
             help={pw.confirm && pw.confirm === pw.newPassword ? "✓ Passwords match" : undefined}>
-            <PasswordInput id="fp-conf" invalid={!!state.fields.confirm && pw.confirm !== pw.newPassword} autoComplete="new-password"
+            <PasswordInput id="fp-conf" invalid={!!state.fields.confirm && pw.confirm !== pw.newPassword} inputMode={kioskMode ? "none" : undefined} autoComplete="new-password"
               value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
           </Field>
           {state.error && <div className="alert error mb-14" role="alert">{state.error}</div>}
@@ -176,7 +178,7 @@ export default function ForgotPassword() {
         {progress}
         <form onSubmit={verifyCode} noValidate>
           <Field label="Verification code" htmlFor="fp-code" error={state.fields.code}>
-            <input id="fp-code" className={`input code-input ${state.fields.code ? "invalid" : ""}`} inputMode="numeric" autoComplete="one-time-code"
+            <input id="fp-code" className={`input code-input ${state.fields.code ? "invalid" : ""}`} inputMode={kioskMode ? "none" : "numeric"} autoComplete="one-time-code"
               maxLength={6} autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
           </Field>
           {state.info && !state.error && <div className="alert info mb-14" role="status">{state.info}</div>}
@@ -198,7 +200,7 @@ export default function ForgotPassword() {
       {progress}
       <form onSubmit={requestCode} noValidate>
         <Field label="Username" htmlFor="fp-user" error={state.fields.username}>
-          <input id="fp-user" className={`input ${state.fields.username ? "invalid" : ""}`} autoComplete="username" autoCapitalize="none"
+          <input id="fp-user" className={`input ${state.fields.username ? "invalid" : ""}`} inputMode={kioskMode ? "none" : undefined} autoComplete="username" autoCapitalize="none"
             autoCorrect="off" spellCheck={false} autoFocus={!username} value={username} onChange={(e) => setUsername(e.target.value)} />
         </Field>
         <fieldset className="channel-options">

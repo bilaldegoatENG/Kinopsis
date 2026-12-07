@@ -10,17 +10,28 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 // pre-paint script, in the browser and in the Capacitor WebView alike.
 
 export const THEME_STORAGE_KEY = "physio.theme";
+export const KIOSK_THEME_STORAGE_KEY = "kinopsis.kiosk.theme";
 const PREFERENCES = ["light", "dark", "system"];
 const THEME_COLOR = { light: "#0d7466", dark: "#0a1210" };
 
 const ThemeContext = createContext(null);
 
 function readPreference() {
+  const kiosk = isKioskPage();
   try {
-    const v = localStorage.getItem(THEME_STORAGE_KEY);
-    return PREFERENCES.includes(v) ? v : "system";
+    const v = localStorage.getItem(kiosk ? KIOSK_THEME_STORAGE_KEY : THEME_STORAGE_KEY);
+    if (PREFERENCES.includes(v)) return v;
+    return kiosk ? "light" : "system";
   } catch {
-    return "system";
+    return kiosk ? "light" : "system";
+  }
+}
+
+function isKioskPage() {
+  try {
+    return new URLSearchParams(window.location.search).get("kiosk") === "1" || window.sessionStorage.getItem("kinopsis.kiosk") === "1";
+  } catch {
+    return new URLSearchParams(window.location.search).get("kiosk") === "1";
   }
 }
 
@@ -61,7 +72,7 @@ export function ThemeProvider({ children }) {
   // Keep several open tabs in sync.
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key === THEME_STORAGE_KEY) setPreferenceState(readPreference());
+      if (e.key === THEME_STORAGE_KEY || e.key === KIOSK_THEME_STORAGE_KEY) setPreferenceState(readPreference());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -71,7 +82,7 @@ export function ThemeProvider({ children }) {
     if (!PREFERENCES.includes(next)) return;
     setPreferenceState(next);
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
+      localStorage.setItem(isKioskPage() ? KIOSK_THEME_STORAGE_KEY : THEME_STORAGE_KEY, next);
     } catch {
       // storage blocked (private mode): the choice still applies for this visit
     }
