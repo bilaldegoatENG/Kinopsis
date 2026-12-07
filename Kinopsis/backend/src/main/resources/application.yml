@@ -59,10 +59,10 @@ app:
   mail:
     host: ${MAIL_HOST:}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
+    username: ${GMAIL_USERNAME:${MAIL_USERNAME:}}
+    password: ${GMAIL_APP_PASSWORD:${MAIL_PASSWORD:}}
     starttls: ${MAIL_STARTTLS:true}
-    from: ${MAIL_FROM:}
+    from: ${MAIL_FROM:${GMAIL_USERNAME:${MAIL_USERNAME:}}}
   public-url: ${APP_PUBLIC_URL:http://localhost:5173}
   # Phone numbers typed without a country code are read in this region (ISO 3166 code).
   phone:

@@ -119,22 +119,24 @@ did apply it some other way, run `flyway repair` once to accept the new checksum
 Verified on PostgreSQL 16: V1 → V4.1 apply on an empty database and Hibernate schema
 validation passes.
 
-## Welcome emails (optional)
+## Email delivery (optional)
 
 When an administrator or physiotherapist creates an account, the new user can receive an email
-with the sign-in link, their username and the temporary password (only if an email address was
-entered; email is optional). Set these backend variables:
+with sign-in details. Password recovery codes also use this SMTP configuration when email is
+selected. Set these backend variables:
 
 | Variable | Example |
 |---|---|
 | `MAIL_HOST` | `smtp.gmail.com` |
 | `MAIL_PORT` | `587` |
-| `MAIL_USERNAME` | `clinic@gmail.com` |
-| `MAIL_PASSWORD` | a Gmail App Password (Google account > Security > App passwords) |
-| `MAIL_FROM` | `clinic@gmail.com` |
+| `GMAIL_USERNAME` | the Gmail account used to send messages |
+| `GMAIL_APP_PASSWORD` | a Gmail App Password (Google account > Security > App passwords) |
+| `MAIL_FROM` | the sender address (defaults to `GMAIL_USERNAME`) |
 | `APP_PUBLIC_URL` | your Vercel address, e.g. `https://physio.vercel.app` |
 
-Without `MAIL_HOST` no email is sent and the app tells staff to share the details themselves.
+`MAIL_USERNAME` and `MAIL_PASSWORD` remain supported as aliases. Configure these values in the
+hosting provider's secret settings; never commit the app password. Without `MAIL_HOST` no email
+is sent and the app tells staff to share the details themselves.
 
 ## Usernames, phone numbers and existing accounts (V6)
 
