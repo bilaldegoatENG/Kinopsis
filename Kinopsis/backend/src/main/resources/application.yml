@@ -54,9 +54,10 @@ app:
     import-max-seconds: ${YOUTUBE_IMPORT_MAX_SECONDS:180}
     import-max-megabytes: ${YOUTUBE_IMPORT_MAX_MB:150}
     import-timeout-seconds: ${YOUTUBE_IMPORT_TIMEOUT_SECONDS:180}
-  # Account and recovery emails prefer Resend HTTPS API when RESEND_API_KEY is set;
-  # otherwise they use SMTP when MAIL_HOST is set (see docs/DEPLOYMENT.md).
+  # Google Apps Script is preferred when configured; Resend API and SMTP remain alternatives.
   mail:
+    google-apps-script-url: ${GOOGLE_APPS_SCRIPT_URL:}
+    google-apps-script-token: ${GOOGLE_APPS_SCRIPT_TOKEN:}
     resend-api-key: ${RESEND_API_KEY:}
     resend-from: ${RESEND_FROM:}
     host: ${MAIL_HOST:}

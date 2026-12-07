@@ -1,5 +1,8 @@
 package com.physio.assistant.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.physio.assistant.entity.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,16 +17,16 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.net.URI;
 import java.util.Map;
 
 /**
  * Emails a new user their sign-in details (username and temporary password) when an administrator
  * or physiotherapist creates their account.
  *
- * Delivery prefers the Resend HTTPS API when RESEND_API_KEY is configured, which works on hosts
- * that block SMTP. SMTP remains available as a fallback for local development and paid hosts.
- * Without either provider, or if sending fails, account actions still complete and the caller is
- * told the email was not sent.
+ * Delivery prefers Google Apps Script when configured, then Resend HTTPS API, then SMTP.
+ * Without a configured provider, or if sending fails, account actions still complete and the
+ * caller is told the email was not sent.
  */
 @Service
 public class AccountEmailService {
@@ -32,6 +35,10 @@ public class AccountEmailService {
     private static final String RESEND_API_URL = "https://api.resend.com";
 
     private final ObjectProvider<JavaMailSender> mailSender;
+    private final ObjectMapper json;
+    private final String googleAppsScriptUrl;
+    private final String googleAppsScriptToken;
+    private final RestClient googleAppsScriptClient;
     private final String resendApiKey;
     private final String resendFrom;
     private final RestClient resendClient;
@@ -39,11 +46,24 @@ public class AccountEmailService {
     private final String signInUrl;
 
     public AccountEmailService(ObjectProvider<JavaMailSender> mailSender,
+                               ObjectMapper json,
+                               @Value("${app.mail.google-apps-script-url:}") String googleAppsScriptUrl,
+                               @Value("${app.mail.google-apps-script-token:}") String googleAppsScriptToken,
                                @Value("${app.mail.resend-api-key:}") String resendApiKey,
                                @Value("${app.mail.resend-from:}") String resendFrom,
                                @Value("${app.mail.from:}") String from,
                                @Value("${app.public-url:http://localhost:5173}") String publicUrl) {
         this.mailSender = mailSender;
+        this.json = json;
+        this.googleAppsScriptUrl = googleAppsScriptUrl == null ? "" : googleAppsScriptUrl.trim();
+        this.googleAppsScriptToken = googleAppsScriptToken == null ? "" : googleAppsScriptToken.trim();
+        SimpleClientHttpRequestFactory googleRequestFactory = new SimpleClientHttpRequestFactory();
+        googleRequestFactory.setConnectTimeout(5_000);
+        googleRequestFactory.setReadTimeout(20_000);
+        // Apps Script ContentService redirects its response to a temporary googleusercontent URL.
+        // Buffering lets HttpURLConnection follow that redirect after the POST is processed.
+        googleRequestFactory.setOutputStreaming(false);
+        this.googleAppsScriptClient = RestClient.builder().requestFactory(googleRequestFactory).build();
         this.resendApiKey = resendApiKey == null ? "" : resendApiKey.trim();
         this.resendFrom = resendFrom == null ? "" : resendFrom.trim();
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
@@ -60,11 +80,15 @@ public class AccountEmailService {
 
     /** Whether an HTTPS API or SMTP provider is configured. */
     public boolean isAvailable() {
+        if (hasGoogleAppsScriptSettings()) {
+            return !googleAppsScriptUrl.isBlank() && !googleAppsScriptToken.isBlank()
+                    && isValidGoogleAppsScriptUrl(googleAppsScriptUrl);
+        }
         if (!resendApiKey.isBlank()) return !resendFrom.isBlank();
         return mailSender.getIfAvailable() != null;
     }
 
-    /** @return true if the email was handed to the mail server (false: no address, no SMTP, or failure) */
+    /** @return true if the email provider accepted the message, false for no address or delivery failure */
     public boolean sendWelcome(User user, String temporaryPassword) {
         if (user.getEmail() == null) return false;
         return send(user.getEmail(), "Your Kinopsis account", String.join("\n",
@@ -117,6 +141,9 @@ public class AccountEmailService {
     }
 
     private boolean send(String to, String subject, String text, String what) {
+        if (hasGoogleAppsScriptSettings()) {
+            return sendWithGoogleAppsScript(to, subject, text, what);
+        }
         if (!resendApiKey.isBlank()) {
             return sendWithResend(to, subject, text, what);
         }
@@ -161,6 +188,49 @@ public class AccountEmailService {
         } catch (RestClientException e) {
             // Keep provider credentials, recipient addresses and recovery codes out of logs.
             log.warn("{} could not be sent through Resend: {}.", what, e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    private boolean sendWithGoogleAppsScript(String to, String subject, String text, String what) {
+        if (googleAppsScriptUrl.isBlank() || googleAppsScriptToken.isBlank()
+                || !isValidGoogleAppsScriptUrl(googleAppsScriptUrl)) {
+            log.warn("{} not sent: GOOGLE_APPS_SCRIPT_URL and GOOGLE_APPS_SCRIPT_TOKEN must be configured.", what);
+            return false;
+        }
+        try {
+            String responseBody = googleAppsScriptClient.post()
+                    .uri(URI.create(googleAppsScriptUrl))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("token", googleAppsScriptToken, "to", to,
+                            "subject", subject, "text", text))
+                    .retrieve()
+                    .body(String.class);
+            JsonNode response = responseBody == null ? null : json.readTree(responseBody);
+            if (response != null && response.path("ok").asBoolean(false)) return true;
+            String error = response == null ? "empty_response" : response.path("error").asText("send_failed");
+            log.warn("{} could not be sent through Google Apps Script ({}).", what, error);
+            return false;
+        } catch (RestClientException e) {
+            log.warn("{} could not reach Google Apps Script: {}.", what, e.getClass().getSimpleName());
+            return false;
+        } catch (JsonProcessingException e) {
+            log.warn("{} received an invalid response from Google Apps Script.", what);
+            return false;
+        }
+    }
+
+    private boolean hasGoogleAppsScriptSettings() {
+        return !googleAppsScriptUrl.isBlank() || !googleAppsScriptToken.isBlank();
+    }
+
+    private static boolean isValidGoogleAppsScriptUrl(String value) {
+        try {
+            URI uri = URI.create(value);
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && "script.google.com".equalsIgnoreCase(uri.getHost())
+                    && uri.getPath() != null && uri.getPath().endsWith("/exec");
+        } catch (IllegalArgumentException e) {
             return false;
         }
     }

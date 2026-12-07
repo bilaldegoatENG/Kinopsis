@@ -122,39 +122,54 @@ validation passes.
 ## Email delivery (optional)
 
 When an administrator or physiotherapist creates an account, the new user can receive an email
-with sign-in details. Password recovery codes also use this configuration when email is selected.
-For Render Free, use the Resend HTTPS API: Render blocks outbound SMTP ports 25, 465 and 587 on
-Free web services, but HTTPS API requests use port 443. Resend currently offers a free transactional
-tier with usage limits. Add a sender domain to Resend and publish the DNS records it provides before
-sending to users. Set these backend variables in Render:
+with sign-in details. Password recovery codes also use the configured email provider. For Render
+Free with a personal Gmail account and no custom domain, use the Google Apps Script relay shipped at
+`backend/scripts/google-apps-script-mail-relay/Code.gs`. It sends through the Gmail account that
+owns the script over HTTPS, so Render does not need SMTP access and Resend does not need a custom
+domain. Personal Google accounts currently have an Apps Script email quota of 100 recipients per
+day; Google can change quotas.
+
+### Set up the Google Apps Script relay
+
+1. Sign in to [Google Apps Script](https://script.google.com/) with the Gmail account that should
+   send Kinopsis emails, and create a new project.
+2. Replace the starter code with `Code.gs` from this repository.
+3. In **Project Settings → Script Properties**, add `KINOPSIS_MAIL_RELAY_TOKEN` with a long random
+   secret (at least 32 characters). Keep it private.
+4. In the function selector, choose `authorizeKinopsisMailRelay` and click **Run**. Approve the
+   permission to send email from the Gmail account.
+5. Select **Deploy → New deployment → Web app**. Set **Execute as** to your account and **Who has
+   access** to **Anyone**, then deploy.
+6. Copy the deployed **Web app URL** ending in `/exec`.
+7. In the Render backend service's **Environment**, add:
+
+| Variable | Value |
+|---|---|
+| `GOOGLE_APPS_SCRIPT_URL` | The deployed web app URL ending in `/exec` |
+| `GOOGLE_APPS_SCRIPT_TOKEN` | The exact same secret as `KINOPSIS_MAIL_RELAY_TOKEN` |
+| `APP_PUBLIC_URL` | The deployed Kinopsis website URL |
+
+Save the environment changes and wait for the backend to redeploy. When both `GOOGLE_APPS_SCRIPT_*`
+settings are present, Kinopsis uses this relay for welcome, administrator password-reset and
+one-time recovery emails. Never put the token in frontend code or commit it to Git.
+
+### Other email options
+
+Resend HTTPS API is supported if you later own a sender domain. Render Free blocks outbound SMTP on
+ports 25, 465 and 587, but allows HTTPS requests on port 443. Add and verify the sender domain in
+Resend, then set:
 
 | Variable | Value |
 |---|---|
 | `RESEND_API_KEY` | API key created in the Resend dashboard |
 | `RESEND_FROM` | Sender address on a domain verified with Resend, e.g. `Kinopsis <noreply@example.com>` |
-| `APP_PUBLIC_URL` | Your deployed website URL, e.g. `https://kinopsis.vercel.app` |
 
-When `RESEND_API_KEY` is set, account welcome, administrator password-reset and one-time recovery
-emails use Resend's HTTPS API. This takes precedence over SMTP. The sender domain must be verified
-in Resend; the `onboarding@resend.dev` test sender is restricted and is not suitable for arbitrary
-patient addresses. `RESEND_FROM` is separate from `MAIL_FROM`, so an existing Gmail SMTP sender is
-not mistakenly used as an unverified Resend sender.
-
-SMTP remains supported for local development and hosts/plans that allow outbound SMTP. Set these
-backend variables only if using SMTP:
-
-| Variable | Example |
-|---|---|
-| `MAIL_HOST` | `smtp.gmail.com` |
-| `MAIL_PORT` | `587` |
-| `GMAIL_USERNAME` | the Gmail account used to send messages |
-| `GMAIL_APP_PASSWORD` | a Gmail App Password (Google account > Security > App passwords) |
-| `MAIL_FROM` | the sender address (defaults to `GMAIL_USERNAME`) |
-| `APP_PUBLIC_URL` | your Vercel address, e.g. `https://physio.vercel.app` |
-
-`MAIL_USERNAME` and `MAIL_PASSWORD` remain supported as aliases. Configure secrets only in the
-hosting provider; never commit an app password or API key. If neither Resend nor SMTP is configured,
-no email is sent and the app reports that email delivery is unavailable.
+SMTP also remains supported for local development and hosting plans that allow outbound SMTP. Set
+`MAIL_HOST`, `MAIL_PORT`, `GMAIL_USERNAME`, `GMAIL_APP_PASSWORD`, and optionally `MAIL_FROM`. Never
+commit an app password or API key. Email provider priority is Apps Script, then Resend, then SMTP.
+The legacy `MAIL_USERNAME` and `MAIL_PASSWORD` aliases remain supported. Configure secrets only in
+the hosting provider; never commit an app password or API key. If no provider is configured, email
+recovery is unavailable.
 
 ## Usernames, phone numbers and existing accounts (V6)
 
