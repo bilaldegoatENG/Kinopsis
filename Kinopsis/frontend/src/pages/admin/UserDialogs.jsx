@@ -5,7 +5,7 @@ import { ROLE_LABELS } from "../../lib/clinicalLabels";
 import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
 import Dialog from "../../components/Dialog";
 import UsernameField from "../../components/UsernameField";
-import { ErrorState, Field, Spinner } from "../../components/ui";
+import { ErrorState, Field, SkeletonList } from "../../components/ui";
 
 const fullName = (u) => `${u.firstName} ${u.lastName}`;
 /** "raghid1elmiari@gmail.com" -> "r•••••••••••••@gmail.com": enough to recognise, not to copy. */
@@ -247,7 +247,7 @@ export function DeleteUserDialog({ user, onClose, onDeleted }) {
 
   return (
     <Dialog open title="Delete account permanently" onClose={onClose} tone="danger">
-      {preview.loading && <Spinner />}
+      {preview.loading && <SkeletonList />}
       {preview.error && <ErrorState message={preview.error} />}
       {p && p.blockers.length > 0 && (
         <>

@@ -4,7 +4,7 @@ import { errorMessage } from "../api/client";
 import { notificationsApi } from "../api/services";
 import { useApi } from "../lib/useApi";
 import { formatDateTime } from "../lib/format";
-import { EmptyState, ErrorState, Spinner } from "../components/ui";
+import { EmptyState, ErrorState, SkeletonList } from "../components/ui";
 
 /** Allows only in-app routes from notification links (they are created by the backend). */
 const safeLink = (link) => (typeof link === "string" && link.startsWith("/") && !link.startsWith("//") ? link : null);
@@ -58,7 +58,7 @@ export default function Notifications() {
       </div>
       {error && <div className="alert error mb-12">{error}</div>}
       <section className="card">
-        {list.loading && <Spinner />}
+        {list.loading && <SkeletonList />}
         {list.error && <ErrorState message={list.error} onRetry={list.reload} />}
         {list.data && items.length === 0 && <EmptyState icon="🔔" title={unreadOnly ? "No unread notifications" : "No notifications yet"} />}
         {items.map((n) => (

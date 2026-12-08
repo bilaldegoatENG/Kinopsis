@@ -1,6 +1,6 @@
 import { patientApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
-import { EmptyState, ErrorState, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, SkeletonCards } from "../../components/ui";
 import { YouTubeEmbed } from "../../components/clinical";
 
 // Read-only: patients watch videos their physiotherapist shared. Adding videos is staff-only.
@@ -18,7 +18,7 @@ export default function MyVideos() {
       <div className="stack">
         <section className="card" aria-labelledby="approved-h">
           <h2 id="approved-h">From your physiotherapist</h2>
-          {library.loading && <Spinner />}
+          {library.loading && <SkeletonCards />}
           {library.error && <ErrorState message={library.error} onRetry={library.reload} />}
           {library.data && library.data.resources.length + library.data.programDemonstrations.length === 0 && (
             <EmptyState icon="🎬" title="No videos yet">Your physiotherapist will share videos here when they are useful for your program.</EmptyState>

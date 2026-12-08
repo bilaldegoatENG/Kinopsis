@@ -4,7 +4,7 @@ import { errorMessage } from "../../api/client";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { formatCalendarDate, formatDateTime, lastDaysRange } from "../../lib/format";
-import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import DateRangePicker from "./DateRangePicker";
 
 /** The patient's stored reports, and a form to generate a new one for a date range. */
@@ -43,7 +43,7 @@ export default function ReportsPanel({ patientId }) {
 
       <section className="card">
         <h2>Previous reports</h2>
-        {reports.loading && <Spinner />}
+        {reports.loading && <SkeletonList />}
         {reports.error && <ErrorState message={reports.error} onRetry={reports.reload} />}
         {reports.data?.length === 0 && <EmptyState icon="📄" title="No reports yet">Generated reports are listed here.</EmptyState>}
         <ul className="list">

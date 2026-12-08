@@ -5,7 +5,7 @@ import { exercisesApi } from "../api/services";
 import { useApi } from "../lib/useApi";
 import { formatClock, formatDuration } from "../lib/format";
 import { storage } from "../platform/storage";
-import { ErrorState, Spinner } from "../components/ui";
+import { ErrorState, SkeletonPage } from "../components/ui";
 import VoiceSettingsPanel from "../features/monitoring/VoiceSettingsPanel";
 import { useExerciseSession } from "../features/monitoring/useExerciseSession";
 import { useAuth } from "../context/AuthContext";
@@ -58,7 +58,7 @@ export default function LiveSession() {
   const loaded = useApi(() => loadExercise(exerciseId, assignmentId), [exerciseId, assignmentId]);
   const { user } = useAuth();
 
-  if (loaded.loading) return <main className="page"><Spinner label="Loading exercise…" /></main>;
+  if (loaded.loading) return <main className="page"><SkeletonPage label="Loading exercise…" /></main>;
   if (loaded.error) return <main className="page"><ErrorState message={loaded.error} onRetry={loaded.reload} /></main>;
   if (!loaded.data.exercise.cameraMonitoringSupported) {
     return (

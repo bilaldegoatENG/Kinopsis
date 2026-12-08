@@ -3,7 +3,7 @@ import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { ageFrom, relativeDay } from "../../lib/format";
 import { REHAB_STATUS_LABELS, REHAB_STATUS_TONES } from "../../lib/clinicalLabels";
-import { ErrorState, Spinner } from "../../components/ui";
+import { ErrorState, SkeletonPage } from "../../components/ui";
 import PatientOverviewPanel from "../../features/patients/PatientOverviewPanel";
 import PrescriptionPanel from "../../features/patients/PrescriptionPanel";
 import PerformancePanel from "../../features/patients/PerformancePanel";
@@ -34,7 +34,7 @@ export default function PatientDetail() {
   // The assigned physiotherapist or an administrator (the server enforces the same rule).
   const canDecide = (user?.role === "THERAPIST" || user?.role === "ADMIN");
 
-  if (patient.loading && !patient.data) return <main className="page"><Spinner /></main>;
+  if (patient.loading && !patient.data) return <main className="page"><SkeletonPage /></main>;
   if (patient.error) return <main className="page"><ErrorState message={patient.error} onRetry={patient.reload} /></main>;
   const p = patient.data;
   const age = ageFrom(p.dateOfBirth);

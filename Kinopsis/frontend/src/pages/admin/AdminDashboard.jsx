@@ -3,7 +3,7 @@ import { adminApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { formatDateTime } from "../../lib/format";
 import { ROLE_LABELS } from "../../lib/clinicalLabels";
-import { ErrorState, Spinner, StatTile } from "../../components/ui";
+import { ErrorState, SkeletonList, SkeletonStats, StatTile } from "../../components/ui";
 
 export default function AdminDashboard() {
   const stats = useApi(() => adminApi.stats(), []);
@@ -23,7 +23,7 @@ export default function AdminDashboard() {
           <Link className="btn" to="/admin/users?add=1">Create user</Link>
         </div>
       </div>
-      {stats.loading && <Spinner />}
+      {stats.loading && <SkeletonStats />}
       {stats.error && <ErrorState message={stats.error} onRetry={stats.reload} />}
       {s && (
         <div className="stack">
@@ -46,7 +46,7 @@ export default function AdminDashboard() {
       <div className="grid cols-2 mt-16">
         <section className="card">
           <div className="card-head"><h2>Therapist workload</h2><Link className="small" to="/admin/assignments">Manage</Link></div>
-          {workloads.loading && <Spinner />}
+          {workloads.loading && <SkeletonList />}
           {workloads.error && <ErrorState message={workloads.error} onRetry={workloads.reload} />}
           {workloads.data?.length === 0 && <p className="muted">No therapist accounts yet.</p>}
           <ul className="list">
@@ -63,7 +63,7 @@ export default function AdminDashboard() {
         </section>
         <section className="card">
           <div className="card-head"><h2>Recent activity</h2><Link className="small" to="/admin/activity">All activity</Link></div>
-          {recent.loading && <Spinner />}
+          {recent.loading && <SkeletonList />}
           {recent.error && <ErrorState message={recent.error} onRetry={recent.reload} />}
           <ul className="list">
             {(recent.data?.entries || []).map((e) => (

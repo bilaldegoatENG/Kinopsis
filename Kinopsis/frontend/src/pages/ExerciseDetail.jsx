@@ -2,7 +2,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { exercisesApi, sessionsApi } from "../api/services";
 import { useApi } from "../lib/useApi";
 import { formatDateTime, sessionAccuracy } from "../lib/format";
-import { AccuracyBadge, ErrorState, Spinner, StatusBadge } from "../components/ui";
+import { AccuracyBadge, ErrorState, SkeletonList, SkeletonPage, StatusBadge } from "../components/ui";
 import { getAnalyzer } from "../core/exercises/registry";
 import { useAuth } from "../context/AuthContext";
 
@@ -15,7 +15,7 @@ export default function ExerciseDetail() {
   const exercise = useApi(() => exercisesApi.get(exerciseId), [exerciseId]);
   const history = useApi(() => sessionsApi.history(exerciseId), [exerciseId]);
 
-  if (exercise.loading) return <main className="page"><Spinner /></main>;
+  if (exercise.loading) return <main className="page"><SkeletonPage /></main>;
   if (exercise.error) return <main className="page"><ErrorState message={exercise.error} onRetry={exercise.reload} /></main>;
 
   const e = exercise.data;
@@ -73,7 +73,7 @@ export default function ExerciseDetail() {
 
       <section className="card mt-16">
         <h2>Your sessions</h2>
-        {history.loading && <Spinner />}
+        {history.loading && <SkeletonList />}
         {history.error && <ErrorState message={history.error} onRetry={history.reload} />}
         {history.data?.length === 0 && <p className="muted">You have not done this exercise yet.</p>}
         <ul className="list">

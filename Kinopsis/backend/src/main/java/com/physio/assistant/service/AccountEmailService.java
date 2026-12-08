@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -60,8 +61,8 @@ public class AccountEmailService {
         SimpleClientHttpRequestFactory googleRequestFactory = new SimpleClientHttpRequestFactory();
         googleRequestFactory.setConnectTimeout(5_000);
         googleRequestFactory.setReadTimeout(20_000);
-        // Apps Script ContentService redirects its response to a temporary googleusercontent URL.
-        // Buffering lets HttpURLConnection follow that redirect after the POST is processed.
+        // Apps Script ContentService redirects its response to a temporary googleusercontent URL;
+        // postJson follows that redirect itself (HttpURLConnection does not for POST).
         googleRequestFactory.setOutputStreaming(false);
         this.googleAppsScriptClient = RestClient.builder().requestFactory(googleRequestFactory).build();
         this.resendApiKey = resendApiKey == null ? "" : resendApiKey.trim();
@@ -199,13 +200,8 @@ public class AccountEmailService {
             return false;
         }
         try {
-            String responseBody = googleAppsScriptClient.post()
-                    .uri(URI.create(googleAppsScriptUrl))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("token", googleAppsScriptToken, "to", to,
-                            "subject", subject, "text", text))
-                    .retrieve()
-                    .body(String.class);
+            String responseBody = postJson(URI.create(googleAppsScriptUrl), Map.of("token", googleAppsScriptToken, "to", to,
+                    "subject", subject, "text", text));
             JsonNode response = responseBody == null ? null : json.readTree(responseBody);
             if (response != null && response.path("ok").asBoolean(false)) return true;
             String error = response == null ? "empty_response" : response.path("error").asText("send_failed");
@@ -218,6 +214,29 @@ public class AccountEmailService {
             log.warn("{} received an invalid response from Google Apps Script.", what);
             return false;
         }
+    }
+
+    /**
+     * POSTs JSON and returns the response body. Apps Script runs doPost (and sends the email) and then
+     * answers 302 with the result at a temporary script.googleusercontent.com address. Spring's
+     * HttpURLConnection client never follows redirects for POST, so without this step the backend saw
+     * the redirect page instead of {"ok":true} and treated an email that was sent as failed.
+     * The redirect is fetched with a plain GET (no token) and must keep the same scheme.
+     */
+    String postJson(URI uri, Map<String, ?> body) {
+        ResponseEntity<String> first = googleAppsScriptClient.post()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
+        URI location = first.getHeaders().getLocation();
+        if (!first.getStatusCode().is3xxRedirection() || location == null) return first.getBody();
+        URI next = uri.resolve(location);
+        if (!uri.getScheme().equalsIgnoreCase(next.getScheme())) {
+            throw new RestClientException("Refusing to follow a redirect to another scheme.");
+        }
+        return googleAppsScriptClient.get().uri(next).retrieve().body(String.class);
     }
 
     private boolean hasGoogleAppsScriptSettings() {

@@ -4,7 +4,7 @@ import { errorMessage, fieldErrors } from "../../api/client";
 import { exercisesApi, patientApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { describeDose, formatMeasured } from "../../lib/clinicalLabels";
-import { ErrorState, Field, Spinner } from "../../components/ui";
+import { ErrorState, Field, SkeletonPage } from "../../components/ui";
 import { MeasurementFields } from "../../components/clinical";
 import { measurementPayload, splitRepetitionParameter, validateMeasurements, withRepetitions } from "../../lib/measurements";
 
@@ -14,7 +14,7 @@ export default function LogPerformance() {
   const program = useApi(() => exercisesApi.myAssignments(), []);
   const rx = (program.data || []).find((a) => String(a.id) === String(assignmentId));
 
-  if (program.loading) return <main className="page"><Spinner /></main>;
+  if (program.loading) return <main className="page"><SkeletonPage /></main>;
   if (program.error) return <main className="page"><ErrorState message={program.error} onRetry={program.reload} /></main>;
   if (!rx) return <main className="page"><ErrorState message="This exercise is not in your program." /></main>;
   return <LogForm rx={rx} />;

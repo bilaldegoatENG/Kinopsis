@@ -8,6 +8,8 @@ import com.physio.assistant.repository.PasswordResetCodeRepository;
 import com.physio.assistant.repository.UserRepository;
 import com.physio.assistant.security.AuthPrincipal;
 import com.physio.assistant.security.RateLimiter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,8 @@ import java.util.Optional;
  */
 @Service
 public class PasswordRecoveryService {
+
+    private static final Logger log = LoggerFactory.getLogger(PasswordRecoveryService.class);
 
     static final int CODE_VALID_MINUTES = 5;
     static final int MAX_ATTEMPTS = 5;
@@ -129,8 +133,13 @@ public class PasswordRecoveryService {
         record.setRequestIp(clientIp);
         codeRepository.save(record);
 
-        boolean delivered = emailService.sendRecoveryCode(user, code, CODE_VALID_MINUTES);
-        if (!delivered) record.setConsumedAt(now); // never leave a usable code nobody received
+        // The code stays valid even when the provider reports a failure: a provider can report a
+        // failure for an email it did send (a timeout or an unreadable reply), and cancelling the
+        // code then made a correct code look "incorrect or expired". A code nobody received is
+        // harmless: it is random, expires in minutes and dies after 5 wrong attempts.
+        if (!emailService.sendRecoveryCode(user, code, CODE_VALID_MINUTES)) {
+            log.warn("Recovery code email for user #{} was not confirmed by the mail provider.", user.getId());
+        }
     }
 
     // ---------------------------------------------------------------- 2. verify the code

@@ -5,6 +5,8 @@ import { offlineQueue, syncPendingSessions } from "../platform/sync";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
 import Brand from "./Brand";
+import { openDeviceSettings, WifiIcon } from "./KioskDeviceSettings";
+import { isKioskMode } from "../lib/kioskMode";
 
 const Icon = {
   home: <path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
@@ -79,6 +81,14 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const pending = useBackgroundSync(user?.id);
   const items = navItems(user?.role);
+  const kiosk = isKioskMode();
+
+  // While the header is shown, the kiosk's floating Device button is hidden (see kiosk-device-settings.css).
+  useEffect(() => {
+    if (!kiosk) return undefined;
+    document.body.classList.add("has-app-header");
+    return () => document.body.classList.remove("has-app-header");
+  }, [kiosk]);
 
   return (
     <>
@@ -100,6 +110,12 @@ export default function Layout() {
           <NavLink to="/profile" className="name">
             {user?.firstName}
           </NavLink>
+          {kiosk && (
+            <button type="button" className="btn ghost sm header-device" onClick={openDeviceSettings} aria-label="Device settings" title="Wi-Fi and speaker">
+              <WifiIcon />
+              <span className="header-device-label">Device</span>
+            </button>
+          )}
           <button type="button" className="btn ghost sm" onClick={logout}>
             Log out
           </button>

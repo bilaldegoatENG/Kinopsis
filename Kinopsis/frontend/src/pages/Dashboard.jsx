@@ -3,7 +3,7 @@ import { exercisesApi, sessionsApi } from "../api/services";
 import { useAuth } from "../context/AuthContext";
 import { useApi } from "../lib/useApi";
 import { formatDateTime, relativeDay, sessionAccuracy } from "../lib/format";
-import { AccuracyBadge, EmptyState, ErrorState, Spinner, StatTile, StatusBadge } from "../components/ui";
+import { AccuracyBadge, EmptyState, ErrorState, SkeletonCards, SkeletonList, StatTile, StatusBadge } from "../components/ui";
 import ExerciseCard from "../components/ExerciseCard";
 import ProgressChart from "../components/ProgressChart";
 
@@ -32,16 +32,16 @@ export default function Dashboard() {
           <ErrorState message={progress.error} onRetry={progress.reload} />
         ) : (
           <div className="grid cols-4">
-            <StatTile label="Sessions (30 days)" value={progress.loading ? "…" : totals?.completedSessions} hint={totals ? `${totals.sessionsLast7Days} in the last 7 days` : null} />
-            <StatTile label="Repetitions" value={progress.loading ? "…" : totals?.totalReps} hint={totals ? `${totals.correctReps} performed correctly` : null} />
-            <StatTile label="Average accuracy" value={progress.loading ? "…" : totals?.averageAccuracyPct != null ? `${Math.round(totals.averageAccuracyPct)}%` : "—"} />
-            <StatTile label="Day streak" value={progress.loading ? "…" : totals?.activeDaysStreak} hint={totals ? `${totals.totalMinutes} active minutes` : null} />
+            <StatTile label="Sessions (30 days)" loading={progress.loading} value={totals?.completedSessions} hint={totals ? `${totals.sessionsLast7Days} in the last 7 days` : null} />
+            <StatTile label="Repetitions" loading={progress.loading} value={totals?.totalReps} hint={totals ? `${totals.correctReps} performed correctly` : null} />
+            <StatTile label="Average accuracy" loading={progress.loading} value={totals?.averageAccuracyPct != null ? `${Math.round(totals.averageAccuracyPct)}%` : "—"} />
+            <StatTile label="Day streak" loading={progress.loading} value={totals?.activeDaysStreak} hint={totals ? `${totals.totalMinutes} active minutes` : null} />
           </div>
         )}
 
         <section className="stack" aria-labelledby="program-h">
           <h2 id="program-h">Your program</h2>
-          {assignments.loading && <Spinner label="Loading your exercises…" />}
+          {assignments.loading && <SkeletonCards label="Loading your exercises…" />}
           {assignments.error && <ErrorState message={assignments.error} onRetry={assignments.reload} />}
           {assignments.data && assignments.data.length === 0 && (
             <div className="card">
@@ -73,7 +73,7 @@ export default function Dashboard() {
               <h2 id="recent-h">Recent sessions</h2>
               <Link to="/history" className="small">All history</Link>
             </div>
-            {sessions.loading && <Spinner />}
+            {sessions.loading && <SkeletonList />}
             {sessions.error && <ErrorState message={sessions.error} onRetry={sessions.reload} />}
             {sessions.data && recent.length === 0 && <EmptyState title="No sessions yet">Start one from your program above.</EmptyState>}
             <ul className="list">

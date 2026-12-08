@@ -3,7 +3,7 @@ import { errorMessage } from "../../api/client";
 import { exercisesApi, therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { extractYouTubeId } from "../../lib/youtube";
-import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import { VideoSummary, YouTubeEmbed } from "../../components/clinical";
 
 // Patients no longer suggest videos: the physiotherapist adds YouTube videos to the library
@@ -71,7 +71,7 @@ function Library() {
       </form>
       <section className="card">
         <h2>Library videos</h2>
-        {videos.loading && <Spinner />}
+        {videos.loading && <SkeletonList />}
         {videos.error && <ErrorState message={videos.error} onRetry={videos.reload} />}
         {videos.data?.length === 0 && <EmptyState title="No library videos yet" />}
         <ul className="list">

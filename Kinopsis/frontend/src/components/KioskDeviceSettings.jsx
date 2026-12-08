@@ -10,9 +10,26 @@ async function deviceRequest(path, options) {
   return body;
 }
 
+const OPEN_EVENT = "kinopsis:open-device-settings";
+
+/** Opens the Wi-Fi/speaker dialog (used by the Device button in the app header). */
+export function openDeviceSettings() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
+export const WifiIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 8a14 14 0 0 1 18 0M6.5 11.5a9 9 0 0 1 11 0M10 15a4 4 0 0 1 4 0M12 19h.01" /></svg>
+);
+
 export default function KioskDeviceSettings() {
   const kiosk = isKioskMode();
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
   const [tab, setTab] = useState("wifi");
   const [wifi, setWifi] = useState({ loading: false, status: null, networks: [], selected: null, password: "", error: "", info: "" });
   const [speaker, setSpeaker] = useState({ loading: false, status: null, devices: [], error: "", info: "" });
@@ -143,8 +160,10 @@ export default function KioskDeviceSettings() {
 
   return (
     <>
+      {/* Floating button for pages without the app header (sign-in, password reset). Signed-in pages
+          show the same button inside the header instead, so it never covers Log out. */}
       <button type="button" className="kiosk-device-trigger" onClick={() => setOpen(true)} aria-label="Device settings" title="Wi-Fi and speaker">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 8a14 14 0 0 1 18 0M6.5 11.5a9 9 0 0 1 11 0M10 15a4 4 0 0 1 4 0M12 19h.01" /></svg>
+        <WifiIcon />
         <span>Device</span>
       </button>
       {open && <div className="device-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>

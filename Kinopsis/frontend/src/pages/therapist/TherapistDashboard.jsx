@@ -4,7 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../lib/useApi";
 import { formatDate, formatDateTime, relativeDay } from "../../lib/format";
 import { formatPercent } from "../../lib/clinicalLabels";
-import { AccuracyBadge, EmptyState, ErrorState, Spinner, StatTile, StatusBadge } from "../../components/ui";
+import { AccuracyBadge, EmptyState, ErrorState, SkeletonPage, StatTile, StatusBadge } from "../../components/ui";
 import ProgressChart from "../../components/ProgressChart";
 
 export default function TherapistDashboard() {
@@ -25,7 +25,7 @@ export default function TherapistDashboard() {
       </div>
 
       <PendingReviews />
-      {overview.loading && <Spinner label="Loading dashboard…" />}
+      {overview.loading && <SkeletonPage label="Loading dashboard…" />}
       {overview.error && <ErrorState message={overview.error} onRetry={overview.reload} />}
       {overview.data && <DashboardContent data={overview.data} />}
     </main>

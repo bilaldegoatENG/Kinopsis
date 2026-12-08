@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { errorMessage, fieldErrors } from "../../api/client";
 import { exercisesApi, therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
-import { ErrorState, Field, Spinner } from "../../components/ui";
+import { ErrorState, Field, SkeletonPage } from "../../components/ui";
 import { analyzeRecording, buildReference } from "../../core/reference/buildReference";
 import { FEATURES } from "../../core/reference/features";
 import { extractPoseFromVideo, MAX_VIDEO_SECONDS } from "../../platform/pose/videoPoseExtractor";
@@ -18,7 +18,7 @@ const EMPTY_FORM = { name: "", description: "", instructions: "", cameraSetup: "
 export default function ReferenceBuilder() {
   const { exerciseId } = useParams();
   const existing = useApi(() => (exerciseId ? exercisesApi.get(exerciseId) : Promise.resolve(null)), [exerciseId]);
-  if (existing.loading) return <main className="page"><Spinner /></main>;
+  if (existing.loading) return <main className="page"><SkeletonPage /></main>;
   if (existing.error) return <main className="page"><ErrorState message={existing.error} onRetry={existing.reload} /></main>;
   return <Builder key={exerciseId || "new"} exerciseId={exerciseId} exercise={existing.data} />;
 }
