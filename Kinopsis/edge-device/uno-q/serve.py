@@ -32,6 +32,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 
+    def end_headers(self):
+        # The pages must always be re-read, or Chromium keeps showing the previous build after an
+        # update (the hashed files under /assets/ may be cached: their names change with each build).
+        if self.command == "GET" and not urlsplit(self.path).path.startswith(("/assets/", "/api/", "/device-api/")):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path.startswith("/device-api/"):
