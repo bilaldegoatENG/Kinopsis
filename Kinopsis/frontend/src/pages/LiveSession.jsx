@@ -272,6 +272,7 @@ function FinishedView({ s, exercise, targetReps }) {
         <h1>Session finished</h1>
         {r?.saved === "server" && <div className="alert success">Saved to your history.</div>}
         {r?.saved === "queued" && <div className="alert warning">You are offline. The session is stored on this device and will upload automatically when the connection returns.</div>}
+        {r?.saved === "kiosk" && <div className="alert success">Saved on this kiosk. It will be added to your history automatically when the kiosk is back online.</div>}
         {r?.saved === "failed" && <div className="alert error">Could not save: {r.message}</div>}
         <div className="grid cols-2">
           <div className="stat"><span className="label">Repetitions</span><span className="value">{summary?.roundsCompleted ?? 0}/{targetReps}</span></div>
