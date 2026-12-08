@@ -241,7 +241,9 @@ export function useExerciseSession({ exercise, assignment, targetReps }) {
     const server = serverSessionRef.current;
     try {
       const report = server ? await sessionsApi.complete(server.id, summary) : await sessionsApi.sync(syncBody);
-      setResult({ saved: "server", report, summary });
+      // Signed in offline on a kiosk: the kiosk keeps the session and uploads it for this patient later.
+      if (report?.queuedOnKiosk) setResult({ saved: "kiosk", summary });
+      else setResult({ saved: "server", report, summary });
     } catch (err) {
       if (!err?.response || err.response.status >= 500 || isNetworkError(err)) {
         // /sessions/sync is idempotent on clientSessionId and also finalises a session that was started online.
