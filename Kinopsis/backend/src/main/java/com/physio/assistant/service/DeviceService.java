@@ -63,6 +63,15 @@ public class DeviceService {
         deviceRepository.save(device);
     }
 
+    /** Admin-only (SecurityConfig): a DISABLED device is refused by DeviceApiKeyFilter on its next request. */
+    @Transactional
+    public void setStatus(String deviceId, Device.Status status) {
+        Device device = deviceRepository.findByDeviceId(deviceId)
+                .orElseThrow(() -> ApiException.notFound("Unknown device: " + deviceId));
+        device.setStatus(status);
+        deviceRepository.save(device);
+    }
+
     public DeviceStatusResponse getStatus(String deviceId) {
         Device device = deviceRepository.findByDeviceId(deviceId)
                 .orElseThrow(() -> ApiException.notFound("Unknown device: " + deviceId));
