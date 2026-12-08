@@ -4,6 +4,7 @@ import com.physio.assistant.dto.DeviceDtos.*;
 import com.physio.assistant.exception.ApiException;
 import com.physio.assistant.service.DeviceService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +24,13 @@ public class DeviceController {
     @PostMapping("/admin/devices")
     public RegisterDeviceResponse register(@Valid @RequestBody RegisterDeviceRequest request) {
         return deviceService.registerDevice(request);
+    }
+
+    // Admin-only: disable a lost or retired kiosk (its key stops working at once), or re-enable it.
+    @PutMapping("/admin/devices/{deviceId}/status")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setStatus(@PathVariable String deviceId, @Valid @RequestBody SetDeviceStatusRequest request) {
+        deviceService.setStatus(deviceId, request.status());
     }
 
     // THERAPIST/ADMIN only (SecurityConfig).
