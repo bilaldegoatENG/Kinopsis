@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import Layout from "./components/Layout";
-import { Spinner } from "./components/ui";
+import { SkeletonPage, Spinner } from "./components/ui";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -43,7 +43,7 @@ const ADMIN_ONLY = ["ADMIN"];
 function RequireAuth({ children, roles }) {
   const { user, status } = useAuth();
   const location = useLocation();
-  if (status === "restoring") return <Spinner label="Signing you in…" />;
+  if (status === "restoring") return <main className="page"><SkeletonPage label="Signing you in…" /></main>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   // A temporary password must be replaced before anything else (the server enforces the same).
   if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
@@ -55,7 +55,7 @@ function RequireAuth({ children, roles }) {
 /** The "choose your own password" screen, only while the account has a temporary password. */
 function RequirePasswordChange() {
   const { user, status } = useAuth();
-  if (status === "restoring") return <Spinner label="Signing you in…" />;
+  if (status === "restoring") return <main className="page"><SkeletonPage label="Signing you in…" /></main>;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.mustChangePassword) return <Navigate to="/dashboard" replace />;
   return <ChangePasswordRequired />;
@@ -74,7 +74,7 @@ function PublicOnly({ children }) {
   useEffect(() => {
     if (kiosk && user && user.role !== "PATIENT") logout();
   }, [kiosk, user, logout]);
-  if (status === "restoring") return <Spinner label="Loading…" />;
+  if (status === "restoring") return <main className="page"><SkeletonPage label="Loading…" /></main>;
   if (kiosk && user && user.role !== "PATIENT") return <Spinner label="Opening patient sign-in…" />;
   return user ? <Navigate to="/dashboard" replace /> : children;
 }
@@ -82,7 +82,7 @@ function PublicOnly({ children }) {
 /** Signed-in users go to their dashboard; signed-out visitors see the public home page. */
 function Home() {
   const { user, status } = useAuth();
-  if (status === "restoring") return <Spinner label="Loading…" />;
+  if (status === "restoring") return <main className="page"><SkeletonPage label="Loading…" /></main>;
   if (isKioskMode()) return <Navigate to="/login?kiosk=1" replace />;
   if (user) return <Navigate to="/dashboard" replace />;
   return <Landing />;

@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../lib/useApi";
 import { formatDateTime } from "../../lib/format";
 import { ASSESSMENT_STATUS_LABELS, ASSESSMENT_STATUS_TONES, ASSESSMENT_TYPE_LABELS } from "../../lib/clinicalLabels";
-import { ErrorState, Field, Spinner } from "../../components/ui";
+import { ErrorState, Field, SkeletonPage } from "../../components/ui";
 import { MeasurementFields } from "../../components/clinical";
 import { measurementPayload, validateMeasurements } from "../../lib/measurements";
 import { AssessmentReadOnly } from "../../features/assessment/AssessmentForm";
@@ -23,7 +23,7 @@ export default function AssessmentReview() {
 
   const reload = () => { assessment.reload(); history.reload(); };
   const a = assessment.data;
-  if (assessment.loading && !a) return <main className="page"><Spinner /></main>;
+  if (assessment.loading && !a) return <main className="page"><SkeletonPage /></main>;
   if (assessment.error) return <main className="page"><ErrorState message={assessment.error} onRetry={assessment.reload} /></main>;
 
   const reviewable = ["SUBMITTED", "PENDING_REVIEW"].includes(a.status) && (user?.role === "THERAPIST" || user?.role === "ADMIN");

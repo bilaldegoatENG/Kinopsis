@@ -6,7 +6,7 @@ import { useApi } from "../../lib/useApi";
 import { relativeDay } from "../../lib/format";
 import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
 import { REHAB_STATUS_LABELS, REHAB_STATUS_TONES } from "../../lib/clinicalLabels";
-import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import UsernameField from "../../components/UsernameField";
 
 const EMPTY_NEW_PATIENT = {
@@ -84,7 +84,7 @@ export default function Patients() {
             </select>
           </div>
 
-          {patients.loading && <Spinner />}
+          {patients.loading && <SkeletonList />}
           {patients.error && <ErrorState message={patients.error} onRetry={patients.reload} />}
           {patients.data?.length === 0 && (
             <EmptyState icon="👥" title={filtered ? "No matching patients" : "No patients yet"}>

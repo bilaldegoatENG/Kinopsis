@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { myReportsApi } from "../api/services";
 import { useApi } from "../lib/useApi";
 import { formatCalendarDate } from "../lib/format";
-import { ErrorState, Spinner } from "../components/ui";
+import { ErrorState, SkeletonPage } from "../components/ui";
 import PatientReportDocument from "../features/reports/PatientReportDocument";
 import { downloadPatientReportPdf } from "../features/reports/patientReportPdf";
 
@@ -11,7 +11,7 @@ export default function MyReport() {
   const { reportId } = useParams();
   const report = useApi(() => myReportsApi.get(reportId), [reportId]);
 
-  if (report.loading) return <main className="page"><Spinner label="Loading report…" /></main>;
+  if (report.loading) return <main className="page"><SkeletonPage label="Loading report…" /></main>;
   if (report.error) return <main className="page"><ErrorState message={report.error} onRetry={report.reload} /></main>;
   const r = report.data;
 

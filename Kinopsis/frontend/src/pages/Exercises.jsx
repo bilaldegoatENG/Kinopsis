@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { exercisesApi } from "../api/services";
 import { useApi } from "../lib/useApi";
-import { EmptyState, ErrorState, Spinner } from "../components/ui";
+import { EmptyState, ErrorState, SkeletonCards } from "../components/ui";
 import ExerciseCard from "../components/ExerciseCard";
 import { useAuth } from "../context/AuthContext";
 
@@ -37,7 +37,7 @@ export default function Exercises() {
           {isTherapist && <Link className="btn" to="/therapist/exercises/new">New exercise from video</Link>}
         </div>
       </div>
-      {exercises.loading && <Spinner label="Loading exercises…" />}
+      {exercises.loading && <SkeletonCards label="Loading exercises…" />}
       {exercises.error && <ErrorState message={exercises.error} onRetry={exercises.reload} />}
       {exercises.data && (isTherapist || assignments.data) && filtered.length === 0 && (
         <div className="card">

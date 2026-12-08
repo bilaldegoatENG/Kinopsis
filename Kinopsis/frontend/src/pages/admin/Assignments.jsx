@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { errorMessage } from "../../api/client";
 import { adminApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
-import { EmptyState, ErrorState, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, SkeletonList } from "../../components/ui";
 
 export default function Assignments() {
   const workloads = useApi(() => adminApi.workloads(), []);
@@ -46,7 +46,7 @@ export default function Assignments() {
       <div className="stack">
         <section className="card">
           <h2>Workload</h2>
-          {workloads.loading && <Spinner />}
+          {workloads.loading && <SkeletonList />}
           {workloads.error && <ErrorState message={workloads.error} onRetry={workloads.reload} />}
           {workloads.data?.length === 0 && <EmptyState title="No therapists">Create a therapist account in <Link to="/admin/users?add=1">Users</Link>.</EmptyState>}
           {workloads.data?.length > 0 && (
@@ -77,7 +77,7 @@ export default function Assignments() {
             <input className="input" type="search" placeholder="Search patients" aria-label="Search patients" value={search} onChange={(e) => setSearch(e.target.value)} />
             <label className="switch"><input type="checkbox" checked={onlyUnassigned} onChange={(e) => setOnlyUnassigned(e.target.checked)} /> Only unassigned</label>
           </div>
-          {patients.loading && <Spinner />}
+          {patients.loading && <SkeletonList />}
           {patients.error && <ErrorState message={patients.error} onRetry={patients.reload} />}
           {patients.data && shown.length === 0 && <EmptyState title="No patients to show" />}
           <ul className="list">

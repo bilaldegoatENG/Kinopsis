@@ -3,7 +3,7 @@ import { adminApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { formatDateTime } from "../../lib/format";
 import { ROLE_LABELS } from "../../lib/clinicalLabels";
-import { EmptyState, ErrorState, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, SkeletonList } from "../../components/ui";
 
 const ENTITY_TYPES = [
   ["", "Everything"], ["USER", "Users & assignments"], ["ASSESSMENT", "Assessments"], ["PRESCRIPTION", "Prescriptions"],
@@ -32,7 +32,7 @@ export default function Activity() {
         </label>
       </div>
       <section className="card">
-        {log.loading && <Spinner />}
+        {log.loading && <SkeletonList />}
         {log.error && <ErrorState message={log.error} onRetry={log.reload} />}
         {log.data?.entries.length === 0 && <EmptyState icon="🗂" title="No activity recorded" />}
         <ul className="list">

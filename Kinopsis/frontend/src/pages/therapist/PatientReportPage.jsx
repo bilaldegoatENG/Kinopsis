@@ -4,7 +4,7 @@ import { errorMessage } from "../../api/client";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { formatCalendarDate, formatDateTime } from "../../lib/format";
-import { ErrorState, Field, Spinner } from "../../components/ui";
+import { ErrorState, Field, SkeletonPage } from "../../components/ui";
 import PatientReportDocument, { ASSESSMENT_SECTIONS } from "../../features/reports/PatientReportDocument";
 import { downloadPatientReportPdf } from "../../features/reports/patientReportPdf";
 
@@ -15,7 +15,7 @@ export default function PatientReportPage() {
   const report = useApi(() => therapistApi.report(reportId), [reportId]);
   const [actionState, setActionState] = useState({ busy: false, error: null });
 
-  if (report.loading && !report.data) return <main className="page"><Spinner label="Loading report…" /></main>;
+  if (report.loading && !report.data) return <main className="page"><SkeletonPage label="Loading report…" /></main>;
   if (report.error) return <main className="page"><ErrorState message={report.error} onRetry={report.reload} /></main>;
   const r = report.data;
 

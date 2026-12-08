@@ -9,7 +9,7 @@ import {
   PRESCRIPTION_STATUS_TONES,
   describeDose,
 } from "../../lib/clinicalLabels";
-import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import { formatMeasured } from "../../lib/clinicalLabels";
 import { MeasurementFields } from "../../components/clinical";
 import { measurementPayload, validateMeasurements } from "../../lib/measurements";
@@ -106,7 +106,7 @@ export default function PrescriptionPanel({ patientId, onProgramChanged, canDeci
           {!editor && <button type="button" className="btn sm" onClick={() => setEditor({ mode: "new" })}>Prescribe exercise</button>}
         </div>
         {actionError && <div className="alert error mb-12">{actionError}</div>}
-        {prescriptions.loading && <Spinner />}
+        {prescriptions.loading && <SkeletonList />}
         {prescriptions.error && <ErrorState message={prescriptions.error} onRetry={prescriptions.reload} />}
         {prescriptions.data && current.length === 0 && (
           <EmptyState icon="🗒" title="No exercises prescribed">Choose an exercise from the library below to start the program.</EmptyState>
@@ -155,7 +155,7 @@ export default function PrescriptionPanel({ patientId, onProgramChanged, canDeci
 
       <section className="card">
         <h2>Exercise library</h2>
-        {exercises.loading && <Spinner />}
+        {exercises.loading && <SkeletonList />}
         {exercises.error && <ErrorState message={exercises.error} onRetry={exercises.reload} />}
         <ul className="list">
           {(exercises.data || []).map((exercise) => (

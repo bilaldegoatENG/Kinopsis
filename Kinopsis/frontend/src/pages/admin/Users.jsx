@@ -7,7 +7,7 @@ import { useApi } from "../../lib/useApi";
 import { formatDate } from "../../lib/format";
 import { ROLE_LABELS } from "../../lib/clinicalLabels";
 import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
-import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import UsernameField from "../../components/UsernameField";
 import { DeleteUserDialog, EditUserDialog, ResetPasswordDialog } from "./UserDialogs";
 
@@ -106,7 +106,7 @@ export default function Users() {
               </select>
             </label>
           </div>
-          {users.loading && <Spinner />}
+          {users.loading && <SkeletonList />}
           {users.error && <ErrorState message={users.error} onRetry={users.reload} />}
           {users.data?.length === 0 && <EmptyState title="No users match" />}
           {users.data?.length > 0 && (

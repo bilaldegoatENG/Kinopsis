@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { errorMessage, fieldErrors } from "../api/client";
 import { recoveryApi } from "../api/services";
-import { Field, Spinner } from "../components/ui";
+import { Field, SkeletonLines } from "../components/ui";
 import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
 import { passwordError } from "../lib/validation";
@@ -119,7 +119,7 @@ export default function ForgotPassword() {
   );
 
   if (channels.loading) {
-    return <AuthShell title="Reset your password" footer={footer}><Spinner /></AuthShell>;
+    return <AuthShell title="Reset your password" footer={footer}><SkeletonLines lines={3} /></AuthShell>;
   }
 
   if (!channels.email) {

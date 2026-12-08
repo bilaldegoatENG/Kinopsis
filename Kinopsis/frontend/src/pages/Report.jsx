@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { sessionsApi } from "../api/services";
 import { useApi } from "../lib/useApi";
 import { formatDateTime, formatDuration } from "../lib/format";
-import { ErrorState, Spinner, StatTile } from "../components/ui";
+import { ErrorState, SkeletonList, SkeletonPage, StatTile } from "../components/ui";
 import { METRIC_LABELS } from "../lib/clinicalLabels";
 import { useAuth } from "../context/AuthContext";
 
@@ -14,7 +14,7 @@ export default function Report() {
   const report = useApi(() => sessionsApi.report(sessionId), [sessionId]);
   const events = useApi(() => sessionsApi.events(sessionId), [sessionId]);
 
-  if (report.loading) return <main className="page"><Spinner label="Loading report…" /></main>;
+  if (report.loading) return <main className="page"><SkeletonPage label="Loading report…" /></main>;
   if (report.error) return <main className="page"><ErrorState message={report.error} onRetry={report.reload} /></main>;
 
   const r = report.data;
@@ -93,7 +93,7 @@ export default function Report() {
 
         <section className="card">
           <h2>Repetition timeline</h2>
-          {events.loading && <Spinner />}
+          {events.loading && <SkeletonList />}
           {events.data && reps.length === 0 && <p className="muted">No repetition events were recorded.</p>}
           <ul className="list">
             {reps.map((e) => (

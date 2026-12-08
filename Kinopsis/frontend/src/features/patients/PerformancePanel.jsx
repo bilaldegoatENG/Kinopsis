@@ -2,7 +2,7 @@ import { useState } from "react";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { lastDaysRange } from "../../lib/format";
-import { ErrorState, Spinner } from "../../components/ui";
+import { ErrorState, SkeletonList } from "../../components/ui";
 import MeasurementsView from "../reports/MeasurementsView";
 import DateRangePicker from "./DateRangePicker";
 
@@ -21,7 +21,7 @@ export default function PerformancePanel({ patientId }) {
         <DateRangePicker value={range} onChange={setRange} idPrefix="perf" />
         {!validRange && <p className="small danger-text">Choose a start date on or before the end date.</p>}
       </section>
-      {performance.loading && <Spinner label="Loading performance…" />}
+      {performance.loading && <SkeletonList label="Loading performance…" />}
       {performance.error && <ErrorState message={performance.error} onRetry={performance.reload} />}
       {performance.data && <MeasurementsView measurements={performance.data} />}
     </div>

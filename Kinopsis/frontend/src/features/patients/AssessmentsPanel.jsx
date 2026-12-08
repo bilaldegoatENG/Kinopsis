@@ -5,7 +5,7 @@ import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { formatDateTime } from "../../lib/format";
 import { ASSESSMENT_STATUS_LABELS, ASSESSMENT_STATUS_TONES, ASSESSMENT_TYPE_LABELS } from "../../lib/clinicalLabels";
-import { EmptyState, ErrorState, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, SkeletonLines, SkeletonList } from "../../components/ui";
 import AssessmentForm from "../assessment/AssessmentForm";
 import { assessmentPayload, validateAssessment } from "../assessment/assessmentModel";
 
@@ -26,7 +26,7 @@ export default function AssessmentsPanel({ patientId, canDecide }) {
             <button type="button" className="btn secondary sm" onClick={() => setRecording(true)}>Record {hasBaseline ? "follow-up" : "initial"} assessment</button>
           )}
         </div>
-        {list.loading && <Spinner />}
+        {list.loading && <SkeletonList />}
         {list.error && <ErrorState message={list.error} onRetry={list.reload} />}
         {list.data?.length === 0 && <EmptyState icon="📋" title="No assessments yet">The patient records their initial assessment from their dashboard.</EmptyState>}
         <ul className="list">
@@ -72,7 +72,7 @@ function RecordAssessment({ patientId, type, onCancel }) {
   return (
     <section className="card">
       <h2>Record {type === "INITIAL" ? "initial (baseline)" : "follow-up"} assessment</h2>
-      {exercises.loading ? <Spinner /> : <AssessmentForm form={form} onChange={setForm} exercises={assessable} notesLabel="Clinical notes" />}
+      {exercises.loading ? <SkeletonLines lines={4} /> : <AssessmentForm form={form} onChange={setForm} exercises={assessable} notesLabel="Clinical notes" />}
       {state.error && <div className="alert error mt-12">{state.error}</div>}
       <div className="row mt-12">
         <button type="button" className="btn" disabled={state.busy} onClick={save}>{state.busy ? "Saving…" : "Save for review"}</button>

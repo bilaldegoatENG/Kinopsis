@@ -26,7 +26,7 @@ function AccountPicker({ accounts, onPick, onRemove, onOther }) {
                 <span>{a.username}</span>
               </span>
             </button>
-            <button type="button" className="icon-btn account-remove" onClick={() => onRemove(a)} aria-label={`Remove ${a.username} from this device`} title="Remove from this device">
+            <button type="button" className="icon-btn account-remove" onClick={() => onRemove(a)} aria-label={`Remove ${a.username} from this device`} title="Remove from this device (your account is not deleted)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </li>
@@ -42,11 +42,12 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [accounts, setAccounts] = useState(() => kioskMode ? [] : getSavedAccounts());
+  const [accounts, setAccounts] = useState(() => getSavedAccounts());
   // null = choosing from the saved list; otherwise the account being signed in to ({} = a new one)
-  const [chosen, setChosen] = useState(() => (!kioskMode && getSavedAccounts().length ? null : {}));
+  // The kiosk remembers accounts too (name and username only, never a password); each board keeps its own list.
+  const [chosen, setChosen] = useState(() => (getSavedAccounts().length ? null : {}));
   const [form, setForm] = useState({ username: "", password: "" });
-  const [save, setSave] = useState(!kioskMode);
+  const [save, setSave] = useState(true);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -92,7 +93,7 @@ export default function Login() {
     setMessage(null);
     if (Object.keys(v).length) return;
     setBusy(true);
-    const res = await login(form.username, form.password, kioskMode ? false : knownAccount ? true : save, kioskMode);
+    const res = await login(form.username, form.password, knownAccount ? true : save, kioskMode);
     setBusy(false);
     if (res.ok) navigate(location.state?.from || "/dashboard", { replace: true });
     else {
@@ -108,7 +109,7 @@ export default function Login() {
     </p>
   );
 
-  if (!kioskMode && chosen === null) {
+  if (chosen === null) {
     return (
       <AuthShell title="Who's signing in?" subtitle="Choose your account, then enter your password." footer={footer}>
         <AccountPicker accounts={accounts} onPick={pick} onRemove={remove} onOther={chooseOther} />
@@ -143,13 +144,11 @@ export default function Login() {
         <Field label="Password" htmlFor="password" error={errors.password}>
           <PasswordInput id="password" name="password" invalid={!!errors.password} inputMode={kioskMode ? "none" : undefined} autoComplete="current-password" value={form.password} onChange={set("password")} autoFocus={!!knownAccount} />
         </Field>
-        {!kioskMode && !knownAccount && (
-          <>
-            <label className="switch remember-me">
-              <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
-              Save this account on this device
-            </label>
-          </>
+        {!knownAccount && (
+          <label className="switch remember-me">
+            <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
+            {kioskMode ? "Remember me on this kiosk" : "Save this account on this device"}
+          </label>
         )}
         {message && <div className="alert error mb-14" role="alert">{message}</div>}
         <button type="submit" className="btn block lg" disabled={busy}>

@@ -5,7 +5,7 @@ import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { formatCalendarDate, formatDateTime, sessionAccuracy } from "../../lib/format";
 import { REHAB_STATUS_LABELS } from "../../lib/clinicalLabels";
-import { AccuracyBadge, ErrorState, Field, Spinner, StatusBadge } from "../../components/ui";
+import { AccuracyBadge, ErrorState, Field, SkeletonList, StatusBadge } from "../../components/ui";
 import { optionalEmailError, phoneError } from "../../lib/validation";
 
 /** Profile details, account status, recent sessions and clinical notes for one patient. */
@@ -164,7 +164,7 @@ function RecentSessionsCard({ patientId }) {
         <h2>Recent sessions</h2>
         <Link to={`/patients/${patientId}?tab=performance`} className="small">Full performance</Link>
       </div>
-      {sessions.loading && <Spinner />}
+      {sessions.loading && <SkeletonList />}
       {sessions.error && <ErrorState message={sessions.error} onRetry={sessions.reload} />}
       {sessions.data?.length === 0 && <p className="muted">No sessions yet.</p>}
       <ul className="list">
@@ -223,7 +223,7 @@ function ClinicalNotesCard({ patientId }) {
         </Field>
         <button type="submit" className="btn sm" disabled={state.busy}>{state.busy ? "Saving…" : "Add note"}</button>
       </form>
-      {notes.loading && <Spinner />}
+      {notes.loading && <SkeletonList />}
       {notes.error && <ErrorState message={notes.error} onRetry={notes.reload} />}
       <ul className="list mt-12">
         {(notes.data || []).map((note) => (

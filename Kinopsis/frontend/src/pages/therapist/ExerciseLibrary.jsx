@@ -4,7 +4,7 @@ import { errorMessage, fieldErrors } from "../../api/client";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { DIFFICULTY_LABELS, MEASUREMENT_TYPES, formatExpected } from "../../lib/clinicalLabels";
-import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 
 const blankParam = () => ({ key: Math.random().toString(36).slice(2), id: null, code: "", label: "", measurementType: "ANGLE", unit: "deg",
   rangeMeasurement: false, minValid: "", maxValid: "", normalMin: "", normalMax: "", higherIsBetter: true, assessmentEnabled: true, cvMetricKey: "" });
@@ -61,7 +61,7 @@ export default function ExerciseLibrary() {
             <h2>Exercises</h2>
             <label className="switch"><input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} /> Show archived</label>
           </div>
-          {library.loading && <Spinner />}
+          {library.loading && <SkeletonList />}
           {library.error && <ErrorState message={library.error} onRetry={library.reload} />}
           {library.data?.length === 0 && <EmptyState title="No exercises" />}
           <ul className="list">

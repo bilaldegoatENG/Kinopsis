@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useApi } from "../lib/useApi";
 import { formatDate } from "../lib/format";
 import { optionalEmailError, passwordError, phoneError } from "../lib/validation";
-import { ErrorState, Field, Spinner } from "../components/ui";
+import { ErrorState, Field, SkeletonPage } from "../components/ui";
 import { ThemeSelector } from "../components/ThemeToggle";
 import PasswordInput from "../components/PasswordInput";
 
@@ -69,7 +69,7 @@ export default function Profile() {
     }
   }
 
-  if (profile.loading) return <main className="page"><Spinner /></main>;
+  if (profile.loading) return <main className="page"><SkeletonPage /></main>;
   if (profile.error) return <main className="page"><ErrorState message={profile.error} onRetry={profile.reload} /></main>;
   const p = profile.data;
 

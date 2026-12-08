@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { sessionsApi } from "../api/services";
 import { useApi } from "../lib/useApi";
 import { formatDateTime, formatDuration, sessionAccuracy } from "../lib/format";
-import { AccuracyBadge, EmptyState, ErrorState, Spinner, StatusBadge } from "../components/ui";
+import { AccuracyBadge, EmptyState, ErrorState, SkeletonList, StatusBadge } from "../components/ui";
 import { offlineQueue } from "../platform/sync";
 
 export default function History() {
@@ -50,7 +50,7 @@ export default function History() {
       )}
 
       <div className="card">
-        {sessions.loading && <Spinner label="Loading history…" />}
+        {sessions.loading && <SkeletonList label="Loading history…" />}
         {sessions.error && <ErrorState message={sessions.error} onRetry={sessions.reload} />}
         {sessions.data && rows.length === 0 && (
           <EmptyState icon="📋" title={sessions.data.length ? "No sessions match these filters" : "No sessions yet"}>

@@ -4,7 +4,7 @@ import { errorMessage } from "../../api/client";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { formatDateTime } from "../../lib/format";
-import { EmptyState, ErrorState, Field, Spinner } from "../../components/ui";
+import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import { VideoSummary } from "../../components/clinical";
 
 /** Videos shared with the patient: add from the library, or remove. */
@@ -31,7 +31,7 @@ export default function VideosPanel({ patientId, canDecide }) {
     <div className="stack">
       <section className="card">
         <h2>Videos shared with the patient</h2>
-        {resources.loading && <Spinner />}
+        {resources.loading && <SkeletonList />}
         {resources.error && <ErrorState message={resources.error} onRetry={resources.reload} />}
         {resources.data?.length === 0 && <EmptyState icon="🎬" title="No videos shared yet" />}
         <ul className="list">

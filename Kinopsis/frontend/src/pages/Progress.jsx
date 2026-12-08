@@ -5,7 +5,7 @@ import { PerformanceList, RehabProgressView } from "../components/clinical";
 import { useApi } from "../lib/useApi";
 import { formatCalendarDate, isoDateDaysAgo, toIsoDate } from "../lib/format";
 import ProgressView from "../components/ProgressView";
-import { ErrorState, Spinner } from "../components/ui";
+import { ErrorState, SkeletonChart, SkeletonList } from "../components/ui";
 
 export default function Progress() {
   const [days, setDays] = useState(90);
@@ -31,18 +31,18 @@ export default function Progress() {
       {location.state?.logged && <div className="alert success mb-16">Saved your entry for {location.state.logged}.</div>}
       <section aria-labelledby="rehab-h" className="mb-16">
         <h2 id="rehab-h">Baseline, targets and latest results</h2>
-        {rehab.loading && <Spinner label="Comparing with your targets…" />}
+        {rehab.loading && <SkeletonList label="Comparing with your targets…" />}
         {rehab.error && <ErrorState message={rehab.error} onRetry={rehab.reload} />}
         {rehab.data && <RehabProgressView data={rehab.data} />}
       </section>
       <section className="card mb-16" aria-labelledby="entries-h">
         <h2 id="entries-h">Your recorded performance</h2>
-        {entries.loading && <Spinner />}
+        {entries.loading && <SkeletonList />}
         {entries.error && <ErrorState message={entries.error} onRetry={entries.reload} />}
         {entries.data && <PerformanceList entries={entries.data.slice(0, 30)} />}
       </section>
       <h2>Camera sessions</h2>
-      {progress.loading && <Spinner label="Loading progress…" />}
+      {progress.loading && <SkeletonChart label="Loading progress…" />}
       {progress.error && <ErrorState message={progress.error} onRetry={progress.reload} />}
       {progress.data && <ProgressView data={progress.data} />}
       <SharedReports />

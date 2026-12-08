@@ -3,7 +3,7 @@ import { errorMessage } from "../../api/client";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { lastDaysRange } from "../../lib/format";
-import { ErrorState, Field, Spinner } from "../../components/ui";
+import { ErrorState, Field, SkeletonList } from "../../components/ui";
 import { MeasurementFields, PerformanceList, RehabProgressView } from "../../components/clinical";
 import { measurementPayload, splitRepetitionParameter, validateMeasurements, withRepetitions } from "../../lib/measurements";
 import DateRangePicker from "./DateRangePicker";
@@ -24,7 +24,7 @@ export default function RehabPanel({ patientId }) {
           <h2>Progress against targets</h2>
           <DateRangePicker value={range} onChange={setRange} />
         </div>
-        {progress.loading && <Spinner />}
+        {progress.loading && <SkeletonList />}
         {progress.error && <ErrorState message={progress.error} onRetry={progress.reload} />}
       </section>
       {progress.data && <RehabProgressView data={progress.data} />}
@@ -37,7 +37,7 @@ export default function RehabPanel({ patientId }) {
           <h2>Performance log</h2>
           {!recording && <button type="button" className="btn secondary sm" onClick={() => setRecording(true)}>Record measurement</button>}
         </div>
-        {entries.loading && <Spinner />}
+        {entries.loading && <SkeletonList />}
         {entries.error && <ErrorState message={entries.error} onRetry={entries.reload} />}
         {entries.data && <PerformanceList entries={entries.data} renderActions={(e) => <FeedbackForm entry={e} onSaved={entries.reload} />} />}
       </section>

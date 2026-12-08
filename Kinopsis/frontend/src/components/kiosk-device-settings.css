@@ -43,3 +43,13 @@
 body.touch-keyboard-open .device-modal-backdrop { align-items: start; padding-top: 4px; }
 body.touch-keyboard-open .device-modal { max-height: calc(100dvh - 230px); }
 .offline-banner { margin: 8px auto 0; width: min(1100px, calc(100% - 24px)); }
+/* Signed-in pages: the Device button sits in the header next to Log out instead of floating over it. */
+body.has-app-header .kiosk-device-trigger { display: none; }
+.header-device { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.header-device svg { width: 18px; height: 18px; }
+@media (max-width: 899px) { .header-device-label { display: none; } .header-device { padding-inline: 10px; } }
+/* Never let header buttons be pushed off screen: the page links shrink and scroll first. */
+.app-header .header-user { flex: none; }
+.app-header .top-nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.app-header .top-nav::-webkit-scrollbar { display: none; }
+.app-header .top-nav a { white-space: nowrap; }
