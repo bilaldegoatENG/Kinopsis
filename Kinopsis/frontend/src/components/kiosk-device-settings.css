@@ -42,3 +42,4 @@
 @media (max-height: 520px) { .device-modal { max-height: calc(100dvh - 12px); padding: 12px; } }
 body.touch-keyboard-open .device-modal-backdrop { align-items: start; padding-top: 4px; }
 body.touch-keyboard-open .device-modal { max-height: calc(100dvh - 230px); }
+.offline-banner { margin: 8px auto 0; width: min(1100px, calc(100% - 24px)); }

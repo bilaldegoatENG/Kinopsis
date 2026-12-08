@@ -1,0 +1,93 @@
+# Runs the Kinopsis test suites on every pull request and on pushes to main.
+# On a pull request, a failing job posts the end of its test output as a PR comment.
+name: Kinopsis CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  backend:
+    name: Backend tests (Spring Boot)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: Kinopsis/backend/pom.xml
+      - name: mvn test
+        shell: bash
+        working-directory: Kinopsis/backend
+        run: |
+          set -o pipefail
+          mvn -B -ntp test 2>&1 | tee "$GITHUB_WORKSPACE/backend-test.log"
+      - name: Report failure on the pull request
+        if: failure() && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### Backend tests failed"
+            echo '```'
+            grep -E "ERROR|FAIL|Tests run:|expected|but was|Exception|at com\.physio" backend-test.log | tail -n 120
+            echo '```'
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Kinopsis/frontend/package-lock.json
+      - name: npm ci, test, build
+        shell: bash
+        working-directory: Kinopsis/frontend
+        run: |
+          set -o pipefail
+          { npm ci --no-audit --no-fund && npx vitest run && npm run build; } 2>&1 | tee "$GITHUB_WORKSPACE/frontend-test.log"
+      - name: Report failure on the pull request
+        if: failure() && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "### Frontend tests failed"; echo '```'; tail -n 80 frontend-test.log; echo '```'; } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md
+
+  kiosk:
+    name: Kiosk (UNO Q) tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: unittest
+        shell: bash
+        working-directory: Kinopsis/edge-device/uno-q
+        run: |
+          set -o pipefail
+          pip install bcrypt
+          python -m unittest test_kiosk_sync.py test_sync_agent.py 2>&1 | tee "$GITHUB_WORKSPACE/kiosk-test.log"
+      - name: Report failure on the pull request
+        if: failure() && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "### Kiosk tests failed"; echo '```'; grep -v '^127.0.0.1' kiosk-test.log | tail -n 80; echo '```'; } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md

@@ -16,6 +16,7 @@ export default function KioskDeviceSettings() {
   const [tab, setTab] = useState("wifi");
   const [wifi, setWifi] = useState({ loading: false, status: null, networks: [], selected: null, password: "", error: "", info: "" });
   const [speaker, setSpeaker] = useState({ loading: false, status: null, devices: [], error: "", info: "" });
+  const [sync, setSync] = useState(null);
 
   useEffect(() => {
     if (!open) return;
@@ -33,7 +34,31 @@ export default function KioskDeviceSettings() {
     });
   }, [open]);
 
+  // Offline sign-in: how many patients this kiosk can sign in without internet, and uploads waiting.
+  useEffect(() => {
+    if (!open) return;
+    deviceRequest("/device-api/sync/status").then(setSync).catch(() => setSync(null));
+  }, [open]);
+
   if (!kiosk) return null;
+
+  async function syncNow() {
+    try {
+      setSync(await deviceRequest("/device-api/sync/now", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
+      setTimeout(() => deviceRequest("/device-api/sync/status").then(setSync).catch(() => {}), 8000);
+    } catch {
+      // the status line keeps showing the last known state
+    }
+  }
+
+  function syncSummary() {
+    if (!sync) return "Checking…";
+    if (!sync.registered) return "Not set up yet: an administrator registers this kiosk once, then every patient can sign in here without internet.";
+    const parts = [`${sync.patients} patient${sync.patients === 1 ? "" : "s"} can sign in offline`];
+    parts.push(sync.lastSyncAt ? `last updated ${new Date(sync.lastSyncAt).toLocaleString()}` : "not updated yet");
+    if (sync.pendingUploads) parts.push(`${sync.pendingUploads} session${sync.pendingUploads === 1 ? "" : "s"} waiting to upload`);
+    return parts.join(" · ");
+  }
 
   async function scanWifi() {
     setWifi((s) => ({ ...s, loading: true, error: "", info: "Scanning nearby Wi-Fi networks…" }));
@@ -139,7 +164,13 @@ export default function KioskDeviceSettings() {
               {wifi.status?.connected && <button type="button" className="btn ghost" disabled={wifi.loading} onClick={disconnectWifi}>Disconnect Wi-Fi</button>}
               <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Continue offline</button>
             </div>
-            <p className="device-message">Continue offline keeps Wi-Fi as it is and closes these settings. A patient already signed in can record sessions offline; new sign-ins and password resets need the cloud. Use Disconnect Wi-Fi to turn off this connection.</p>
+            <p className="device-message">Continue offline keeps Wi-Fi as it is and closes these settings. Patients can sign in and exercise without internet; their sessions upload when the kiosk reconnects. Password resets need the internet. Use Disconnect Wi-Fi to turn off this connection.</p>
+            <div className="device-status">
+              <strong>Offline sign-in</strong>
+              <span>{syncSummary()}</span>
+              {sync?.lastError && <span>{sync.lastError}</span>}
+            </div>
+            {sync?.registered && <div className="device-actions"><button type="button" className="btn ghost" onClick={syncNow}>Update patients now</button></div>}
             {wifi.error && <div className="alert error" role="alert">{wifi.error}</div>}
             {wifi.info && <p className="device-message" role="status">{wifi.info}</p>}
             {wifi.networks.length > 0 && <div className="device-network-list" aria-label="Available Wi-Fi networks">
