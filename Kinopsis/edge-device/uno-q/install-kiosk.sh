@@ -27,6 +27,11 @@ if ! dpkg-query -W -f='${Status}' speech-dispatcher-espeak-ng 2>/dev/null | grep
   "$sudo_cmd" apt-get update
   "$sudo_cmd" apt-get install -y speech-dispatcher speech-dispatcher-espeak-ng speech-dispatcher-audio-plugins espeak-ng
 fi
+# Offline sign-in checks a typed password against the BCrypt hashes synced from the cloud.
+if ! python3 -c 'import bcrypt' >/dev/null 2>&1; then
+  "$sudo_cmd" apt-get update
+  "$sudo_cmd" apt-get install -y python3-bcrypt
+fi
 
 if [ "$(id -u)" -eq 0 ]; then
   install -d -o "$user_name" -g "$user_name" "$home_dir/physio-web"
@@ -36,8 +41,10 @@ fi
 
 install -m 755 "$(dirname "$0")/serve.py" "$home_dir/serve.py"
 install -m 644 "$(dirname "$0")/device_api.py" "$home_dir/device_api.py"
+install -m 644 "$(dirname "$0")/kiosk_sync.py" "$home_dir/kiosk_sync.py"
 chown "$user_name":"$user_name" "$home_dir/serve.py"
 chown "$user_name":"$user_name" "$home_dir/device_api.py"
+chown "$user_name":"$user_name" "$home_dir/kiosk_sync.py"
 
 device_config="$home_dir/.config/kinopsis/device.json"
 mkdir -p "$(dirname "$device_config")"
@@ -145,3 +152,7 @@ AUTOSTART
 chmod 644 "$autostart_dir/kinopsis-kiosk.desktop"
 chown "$user_name":"$user_name" "$bin_dir/start-kinopsis-kiosk.sh" "$bin_dir/kinopsis-quiet-desktop.sh" "$autostart_dir"/*.desktop
 echo "Kinopsis kiosk auto-login and startup are installed. Reboot the UNO Q to check them."
+if [ ! -f "$home_dir/.config/kinopsis/cloud-device.json" ]; then
+  echo "Offline sign-in: this kiosk is not registered yet. Run once (needs an admin account):"
+  echo "  python3 $home_dir/kiosk_sync.py --register"
+fi
