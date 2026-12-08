@@ -105,6 +105,11 @@ export default function Layout() {
           </button>
         </div>
       </header>
+      {user?.offline && (
+        <div className="alert info offline-banner no-print" role="status">
+          Signed in offline on this kiosk. Your exercises work and new sessions are saved here; they upload to your account when the kiosk is back online.
+        </div>
+      )}
       <Outlet />
       <nav className="bottom-nav no-print" aria-label="Main">
         {items.filter((i) => i.bottom !== false).map((i) => (
