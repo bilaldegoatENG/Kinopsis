@@ -4,7 +4,7 @@ import { errorMessage, fieldErrors } from "../../api/client";
 import { therapistApi } from "../../api/services";
 import { useApi } from "../../lib/useApi";
 import { relativeDay } from "../../lib/format";
-import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
+import { emailError, optionalPhoneError, passwordError, usernameError } from "../../lib/validation";
 import { REHAB_STATUS_LABELS, REHAB_STATUS_TONES } from "../../lib/clinicalLabels";
 import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import UsernameField from "../../components/UsernameField";
@@ -137,9 +137,9 @@ function NewPatientForm({ onDone }) {
       const u = usernameError(form.username);
       if (u) fields.username = u;
     }
-    const phone = phoneError(form.phone);
+    const phone = optionalPhoneError(form.phone);
     if (phone) fields.phone = phone;
-    const email = optionalEmailError(form.email);
+    const email = emailError(form.email);
     if (email) fields.email = email;
     const pw = passwordError(form.temporaryPassword);
     if (pw) fields.temporaryPassword = pw;
@@ -197,10 +197,10 @@ function NewPatientForm({ onDone }) {
         <Field label="Last name" htmlFor="np-last" error={state.fields.lastName}><input id="np-last" className="input" value={form.lastName} onChange={set("lastName")} /></Field>
         <UsernameField id="np-user" value={form.username} onChange={(v) => setForm((f) => ({ ...f, username: v }))}
           firstName={form.firstName} lastName={form.lastName} suggest error={state.fields.username} />
-        <Field label="Phone number" htmlFor="np-phone" error={state.fields.phone} help="Required. Local numbers are read as Lebanese; add +country code otherwise.">
+        <Field label="Phone number (optional)" htmlFor="np-phone" error={state.fields.phone} help="Optional. Local numbers are read as Lebanese; add +country code otherwise.">
           <input id="np-phone" className="input" type="tel" autoComplete="off" value={form.phone} onChange={set("phone")} />
         </Field>
-        <Field label="Email (optional)" htmlFor="np-email" error={state.fields.email}><input id="np-email" className="input" type="email" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
+        <Field label="Email" htmlFor="np-email" error={state.fields.email}><input id="np-email" className="input" type="email" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
         <Field label="Temporary password" htmlFor="np-pw" error={state.fields.temporaryPassword} help="At least 8 characters with a letter and a number. They replace it at first sign-in.">
           <input id="np-pw" className="input" type="text" autoComplete="off" value={form.temporaryPassword} onChange={set("temporaryPassword")} />
         </Field>

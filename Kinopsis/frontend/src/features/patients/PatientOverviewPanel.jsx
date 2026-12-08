@@ -6,7 +6,7 @@ import { useApi } from "../../lib/useApi";
 import { formatCalendarDate, formatDateTime, sessionAccuracy } from "../../lib/format";
 import { REHAB_STATUS_LABELS } from "../../lib/clinicalLabels";
 import { AccuracyBadge, ErrorState, Field, SkeletonList, StatusBadge } from "../../components/ui";
-import { optionalEmailError, phoneError } from "../../lib/validation";
+import { emailError, optionalPhoneError } from "../../lib/validation";
 
 /** Profile details, account status, recent sessions and clinical notes for one patient. */
 export default function PatientOverviewPanel({ patient, onPatientChanged }) {
@@ -53,9 +53,9 @@ function PatientDetailsCard({ patient, onSaved }) {
     const fields = {};
     if (!form.firstName.trim()) fields.firstName = "First name is required";
     if (!form.lastName.trim()) fields.lastName = "Last name is required";
-    const phone = phoneError(form.phone);
+    const phone = optionalPhoneError(form.phone);
     if (phone) fields.phone = phone;
-    const email = optionalEmailError(form.email);
+    const email = emailError(form.email);
     if (email) fields.email = email;
     if (!form.dateOfBirth) fields.dateOfBirth = "Date of birth is required";
     else if (form.dateOfBirth >= new Date().toISOString().slice(0, 10)) fields.dateOfBirth = "Date of birth must be in the past";
@@ -104,8 +104,8 @@ function PatientDetailsCard({ patient, onSaved }) {
       <div className="grid cols-2 row-tight">
         <Field label="First name" htmlFor="pd-first" error={state.fields.firstName}><input id="pd-first" className="input" value={form.firstName} onChange={set("firstName")} /></Field>
         <Field label="Last name" htmlFor="pd-last" error={state.fields.lastName}><input id="pd-last" className="input" value={form.lastName} onChange={set("lastName")} /></Field>
-        <Field label="Phone number" htmlFor="pd-phone" error={state.fields.phone}><input id="pd-phone" className="input" type="tel" autoComplete="off" value={form.phone} onChange={set("phone")} /></Field>
-        <Field label="Email (optional)" htmlFor="pd-email" error={state.fields.email}><input id="pd-email" className="input" type="email" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
+        <Field label="Phone number (optional)" htmlFor="pd-phone" error={state.fields.phone}><input id="pd-phone" className="input" type="tel" autoComplete="off" value={form.phone} onChange={set("phone")} /></Field>
+        <Field label="Email" htmlFor="pd-email" error={state.fields.email}><input id="pd-email" className="input" type="email" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
         <Field label="Date of birth" htmlFor="pd-dob" error={state.fields.dateOfBirth}><input id="pd-dob" className="input" type="date" value={form.dateOfBirth} onChange={set("dateOfBirth")} /></Field>
       </div>
       <Field label="Primary condition" htmlFor="pd-cond" error={state.fields.primaryCondition}><input id="pd-cond" className="input" maxLength={255} value={form.primaryCondition} onChange={set("primaryCondition")} /></Field>

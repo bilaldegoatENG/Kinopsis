@@ -103,39 +103,58 @@ class AccountManagementIntegrationTest {
         assertThat(userRepository.findByUsername(username)).isPresent();
     }
 
-    // ================================================================== Feature 2: phone required, email optional
+    // ================================================================== Feature 2: email required, phone optional
 
     @Test
-    void phoneIsRequiredValidatedNormalisedAndUniqueWhileEmailIsOptional() throws Exception {
-        Map<String, Object> body = accountBody("No", "Phone", null);
-        body.remove("phone");
-        call(post("/api/admin/users"), admin, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.phone").exists());
-        body.put("phone", "12345");
-        call(post("/api/admin/users"), admin, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.phone").exists());
-
-        // Local format is stored as E.164.
-        String e164 = TestUsers.phone();
-        String local = "0" + e164.substring(4, 6) + " " + e164.substring(6);   // e.g. "071 123456"
-        body.put("phone", local);
-        call(post("/api/admin/users"), admin, body).andExpect(status().isCreated()).andExpect(jsonPath("$.phone").value(e164))
-                .andExpect(jsonPath("$.email").isEmpty());
-        // The same number in another format is a duplicate.
-        Map<String, Object> dup = accountBody("Dup", "Phone", null);
-        dup.put("phone", e164.replace("+961", "00961"));
-        call(post("/api/admin/users"), admin, dup).andExpect(status().isConflict()).andExpect(jsonPath("$.fieldErrors.phone").exists());
-
-        // Several accounts without email; an email, if given, must be valid and unique.
-        createAccount("No", "Email" + suffix(), null).andExpect(status().isCreated());
-        Map<String, Object> badEmail = accountBody("Bad", "Email", null);
-        badEmail.put("email", "not-an-email");
-        call(post("/api/admin/users"), admin, badEmail).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.email").exists());
+    void emailIsRequiredValidatedAndUniqueWhilePhoneIsOptional() throws Exception {
+        // No email, or an invalid one: refused.
+        Map<String, Object> body = accountBody("No", "Email" + suffix(), null);
+        body.remove("email");
+        call(post("/api/admin/users"), admin, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.email").exists());
+        body.put("email", "  ");
+        call(post("/api/admin/users"), admin, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.email").exists());
+        body.put("email", "not-an-email");
+        call(post("/api/admin/users"), admin, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.email").exists());
+        // Unique, case-insensitively.
         String email = "unique-" + UUID.randomUUID() + "@test.local";
-        Map<String, Object> withEmail = accountBody("With", "Email", null);
-        withEmail.put("email", email);
-        call(post("/api/admin/users"), admin, withEmail).andExpect(status().isCreated());
+        body.put("email", email);
+        call(post("/api/admin/users"), admin, body).andExpect(status().isCreated()).andExpect(jsonPath("$.email").value(email));
         Map<String, Object> sameEmail = accountBody("Same", "Email", null);
         sameEmail.put("email", email.toUpperCase());
         call(post("/api/admin/users"), admin, sameEmail).andExpect(status().isConflict()).andExpect(jsonPath("$.fieldErrors.email").exists());
+
+        // Several accounts without a phone number are fine.
+        for (int i = 0; i < 2; i++) {
+            Map<String, Object> noPhone = accountBody("No", "Phone" + suffix(), null);
+            noPhone.remove("phone");
+            call(post("/api/admin/users"), admin, noPhone).andExpect(status().isCreated()).andExpect(jsonPath("$.phone").isEmpty());
+        }
+        Map<String, Object> blankPhone = accountBody("Blank", "Phone" + suffix(), null);
+        blankPhone.put("phone", "");
+        call(post("/api/admin/users"), admin, blankPhone).andExpect(status().isCreated()).andExpect(jsonPath("$.phone").isEmpty());
+
+        // A phone number, if given, must be valid; local format is stored as E.164 and must be unique.
+        Map<String, Object> badPhone = accountBody("Bad", "Phone" + suffix(), null);
+        badPhone.put("phone", "12345");
+        call(post("/api/admin/users"), admin, badPhone).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.phone").exists());
+        String e164 = TestUsers.phone();
+        String local = "0" + e164.substring(4, 6) + " " + e164.substring(6);   // e.g. "071 123456"
+        Map<String, Object> withPhone = accountBody("With", "Phone" + suffix(), null);
+        withPhone.put("phone", local);
+        call(post("/api/admin/users"), admin, withPhone).andExpect(status().isCreated()).andExpect(jsonPath("$.phone").value(e164));
+        Map<String, Object> dup = accountBody("Dup", "Phone" + suffix(), null);
+        dup.put("phone", e164.replace("+961", "00961"));
+        call(post("/api/admin/users"), admin, dup).andExpect(status().isConflict()).andExpect(jsonPath("$.fieldErrors.phone").exists());
+
+        // Therapists creating a patient follow the same rule.
+        User therapist = createUser("Rule", "Therapist" + suffix(), User.Role.THERAPIST);
+        String therapistToken = loginToken(therapist.getUsername(), PASSWORD);
+        call(post("/api/therapist/patients/new"), therapistToken, Map.of("firstName", "No", "lastName", "Mail" + suffix(),
+                "temporaryPassword", "Temp1234", "dateOfBirth", "1985-01-01"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.email").exists());
+        call(post("/api/therapist/patients/new"), therapistToken, Map.of("firstName", "No", "lastName", "Phone" + suffix(),
+                "email", uniqueEmail(), "temporaryPassword", "Temp1234", "dateOfBirth", "1985-01-01"))
+                .andExpect(status().isCreated());
     }
 
     // ================================================================== Feature 3: username sign-in
@@ -212,10 +231,10 @@ class AccountManagementIntegrationTest {
         // The patient cannot use the staff endpoint, whatever they send.
         call(put("/api/therapist/patients/" + patientId), patient, staffEdit(p, "Hacked")).andExpect(status().isForbidden());
         call(put("/api/admin/users/" + patientId), patient, Map.of("firstName", "Hacked", "lastName", "X",
-                "username", "hacked", "phone", TestUsers.phone())).andExpect(status().isForbidden());
+                "username", "hacked", "phone", TestUsers.phone(), "email", uniqueEmail())).andExpect(status().isForbidden());
         // ...nor rename themselves through their own profile, but may change phone and email.
-        call(put("/api/users/me"), patient, Map.of("firstName", "Hacked", "lastName", p.get("lastName").asText(), "phone", p.get("phone").asText()))
-                .andExpect(status().isForbidden());
+        call(put("/api/users/me"), patient, Map.of("firstName", "Hacked", "lastName", p.get("lastName").asText(), "phone", p.get("phone").asText(),
+                "email", p.get("email").asText())).andExpect(status().isForbidden());
         String newPhone = TestUsers.phone();
         call(put("/api/users/me"), patient, Map.of("phone", newPhone, "email", "pia-" + suffix() + "@test.local"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value(newPhone)).andExpect(jsonPath("$.canEditName").value(false));
@@ -226,7 +245,7 @@ class AccountManagementIntegrationTest {
         String other = loginToken(createUser("Other", "Therapist" + suffix(), User.Role.THERAPIST).getUsername(), PASSWORD);
         call(put("/api/therapist/patients/" + patientId), other, staffEdit(p, "Nope")).andExpect(status().isNotFound());
         call(put("/api/admin/users/" + patientId), admin, Map.of("firstName", "Pia", "lastName", "Admin-Edited",
-                "username", p.get("username").asText(), "phone", newPhone)).andExpect(status().isOk())
+                "username", p.get("username").asText(), "phone", newPhone, "email", uniqueEmail())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.lastName").value("Admin-Edited"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_logs WHERE action = 'PATIENT_UPDATED' AND entity_id = ?",
                 Long.class, patientId)).isEqualTo(1L);
@@ -338,12 +357,17 @@ class AccountManagementIntegrationTest {
                 .andExpect(status().isOk())).get("username").asText();
     }
 
+    private static String uniqueEmail() {
+        return "acct-" + UUID.randomUUID() + "@test.local";
+    }
+
     private Map<String, Object> accountBody(String first, String last, String username) {
         Map<String, Object> body = new HashMap<>();
         body.put("firstName", first);
         body.put("lastName", last);
         if (username != null) body.put("username", username);
         body.put("phone", TestUsers.phone());
+        body.put("email", uniqueEmail());
         body.put("temporaryPassword", "Temp1234");
         body.put("role", "PATIENT");
         body.put("dateOfBirth", "1980-05-20");
@@ -359,13 +383,13 @@ class AccountManagementIntegrationTest {
     }
 
     private Map<String, Object> patientBody(String first, String last) {
-        return Map.of("firstName", first, "lastName", last, "phone", TestUsers.phone(),
+        return Map.of("firstName", first, "lastName", last, "phone", TestUsers.phone(), "email", uniqueEmail(),
                 "temporaryPassword", "Temp1234", "dateOfBirth", "1985-01-01");
     }
 
     private Map<String, Object> staffEdit(JsonNode p, String firstName) {
         return Map.of("firstName", firstName, "lastName", p.get("lastName").asText(), "phone", TestUsers.phone(),
-                "dateOfBirth", "1985-01-01", "rehabStatus", "IN_TREATMENT");
+                "email", uniqueEmail(), "dateOfBirth", "1985-01-01", "rehabStatus", "IN_TREATMENT");
     }
 
     private String loginToken(String username, String password) throws Exception {

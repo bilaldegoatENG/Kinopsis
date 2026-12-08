@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { errorMessage, fieldErrors } from "../../api/client";
 import { adminApi, recoveryApi } from "../../api/services";
 import { ROLE_LABELS } from "../../lib/clinicalLabels";
-import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
+import { emailError, optionalPhoneError, passwordError, usernameError } from "../../lib/validation";
 import Dialog from "../../components/Dialog";
 import UsernameField from "../../components/UsernameField";
 import { ErrorState, Field, SkeletonList } from "../../components/ui";
@@ -35,9 +35,9 @@ export function EditUserDialog({ user, onClose, onSaved }) {
     if (!form.lastName.trim()) fields.lastName = "Last name is required";
     const u = usernameError(form.username);
     if (u) fields.username = u;
-    const p = phoneError(form.phone);
+    const p = optionalPhoneError(form.phone);
     if (p) fields.phone = p;
-    const m = optionalEmailError(form.email);
+    const m = emailError(form.email);
     if (m) fields.email = m;
     if (Object.keys(fields).length) return setState({ busy: false, error: null, fields });
     setState({ ...IDLE, busy: true });
@@ -59,8 +59,8 @@ export function EditUserDialog({ user, onClose, onSaved }) {
           <Field label="First name" htmlFor="eu-first" error={state.fields.firstName}><input id="eu-first" className="input" value={form.firstName} onChange={set("firstName")} /></Field>
           <Field label="Last name" htmlFor="eu-last" error={state.fields.lastName}><input id="eu-last" className="input" value={form.lastName} onChange={set("lastName")} /></Field>
           <UsernameField id="eu-user" value={form.username} onChange={(v) => setForm((f) => ({ ...f, username: v }))} excludeUserId={user.id} error={state.fields.username} />
-          <Field label="Phone number" htmlFor="eu-phone" error={state.fields.phone}><input id="eu-phone" type="tel" className="input" autoComplete="off" value={form.phone} onChange={set("phone")} /></Field>
-          <Field label="Email (optional)" htmlFor="eu-email" error={state.fields.email}><input id="eu-email" type="email" className="input" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
+          <Field label="Phone number (optional)" htmlFor="eu-phone" error={state.fields.phone}><input id="eu-phone" type="tel" className="input" autoComplete="off" value={form.phone} onChange={set("phone")} /></Field>
+          <Field label="Email" htmlFor="eu-email" error={state.fields.email}><input id="eu-email" type="email" className="input" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
         </div>
         {form.username.trim().toLowerCase() !== user.username && (
           <div className="alert info mb-12">Changing the username signs {user.firstName} out on all devices. Tell them their new username.</div>

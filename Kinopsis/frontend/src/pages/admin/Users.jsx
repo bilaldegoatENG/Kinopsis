@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../lib/useApi";
 import { formatDate } from "../../lib/format";
 import { ROLE_LABELS } from "../../lib/clinicalLabels";
-import { optionalEmailError, passwordError, phoneError, usernameError } from "../../lib/validation";
+import { emailError, optionalPhoneError, passwordError, usernameError } from "../../lib/validation";
 import { EmptyState, ErrorState, Field, SkeletonList } from "../../components/ui";
 import UsernameField from "../../components/UsernameField";
 import { DeleteUserDialog, EditUserDialog, ResetPasswordDialog } from "./UserDialogs";
@@ -201,9 +201,9 @@ function CreateUserForm({ therapists, onCreated, onCancel }) {
       const u = usernameError(form.username);
       if (u) fields.username = u;
     }
-    const phone = phoneError(form.phone);
+    const phone = optionalPhoneError(form.phone);
     if (phone) fields.phone = phone;
-    const email = optionalEmailError(form.email);
+    const email = emailError(form.email);
     if (email) fields.email = email;
     const pw = passwordError(form.temporaryPassword);
     if (pw) fields.temporaryPassword = pw;
@@ -236,10 +236,10 @@ function CreateUserForm({ therapists, onCreated, onCancel }) {
         <Field label="Last name" htmlFor="u-last" error={state.fields.lastName}><input id="u-last" className="input" value={form.lastName} onChange={set("lastName")} /></Field>
         <UsernameField id="u-user" value={form.username} onChange={(v) => setForm((f) => ({ ...f, username: v }))}
           firstName={form.firstName} lastName={form.lastName} suggest error={state.fields.username} />
-        <Field label="Phone number" htmlFor="u-phone" error={state.fields.phone} help="Required. Local numbers are read as Lebanese; add +country code otherwise.">
+        <Field label="Phone number (optional)" htmlFor="u-phone" error={state.fields.phone} help="Optional. Local numbers are read as Lebanese; add +country code otherwise.">
           <input id="u-phone" type="tel" className="input" autoComplete="off" value={form.phone} onChange={set("phone")} />
         </Field>
-        <Field label="Email (optional)" htmlFor="u-email" error={state.fields.email} help="If given, sign-in details are emailed.">
+        <Field label="Email" htmlFor="u-email" error={state.fields.email} help="Required. Sign-in details and password reset codes are sent here.">
           <input id="u-email" type="email" className="input" autoComplete="off" value={form.email} onChange={set("email")} />
         </Field>
         <Field label="Temporary password" htmlFor="u-pw" error={state.fields.temporaryPassword} help="Share it securely; they must replace it when they first sign in."><input id="u-pw" type="text" className="input" autoComplete="new-password" value={form.temporaryPassword} onChange={set("temporaryPassword")} /></Field>

@@ -208,13 +208,18 @@ class ApiIntegrationTest {
         JsonNode reg = register(email);
         String t = token(reg);
         // Patients may change their phone number and email, but not their name (staff-maintained).
-        call(put("/api/users/me"), t, Map.of("firstName", "Grace", "lastName", "Hopper", "phone", TestUsers.phone()))
+        call(put("/api/users/me"), t, Map.of("firstName", "Grace", "lastName", "Hopper", "phone", TestUsers.phone(), "email", email))
                 .andExpect(status().isForbidden());
         String newPhone = TestUsers.phone();
-        call(put("/api/users/me"), t, Map.of("phone", newPhone.substring(4), "email", ""))   // local format, email removed
-                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value(newPhone)).andExpect(jsonPath("$.email").isEmpty())
+        call(put("/api/users/me"), t, Map.of("phone", newPhone.substring(4), "email", email))   // local format
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value(newPhone)).andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.firstName").value("Ada"));
-        call(put("/api/users/me"), t, Map.of("phone", "12")).andExpect(status().isBadRequest())
+        // Email is required; phone is optional (and removable).
+        call(put("/api/users/me"), t, Map.of("phone", newPhone, "email", "")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.email").exists());
+        call(put("/api/users/me"), t, Map.of("phone", "", "email", email))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").isEmpty());
+        call(put("/api/users/me"), t, Map.of("phone", "12", "email", email)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.phone").exists());
         call(put("/api/users/me/password"), t, Map.of("currentPassword", "wrong", "newPassword", "NewSecret456"))
                 .andExpect(status().isBadRequest());

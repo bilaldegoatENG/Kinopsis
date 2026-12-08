@@ -30,9 +30,9 @@ public class AdminDtos {
             /** The suggested or edited username; generated from the name when omitted. */
             @Size(max = 50) String username,
             /** Required; any common format, stored as E.164. */
-            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
+            @Size(max = 30) String phone,
             /** Optional. */
-            @Size(max = 255) String email,
+            @NotBlank(message = "Email address is required") @Size(max = 255) String email,
             @NotBlank(message = "A temporary password is required")
             @Size(min = 8, max = 72, message = "Password must be 8-72 characters")
             @Pattern(regexp = AuthDtos.PASSWORD_RULE, message = AuthDtos.PASSWORD_MESSAGE)
@@ -49,8 +49,8 @@ public class AdminDtos {
             @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
             @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
             @NotBlank(message = "Username is required") @Size(max = 50) String username,
-            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
-            @Size(max = 255) String email
+            @Size(max = 30) String phone,
+            @NotBlank(message = "Email address is required") @Size(max = 255) String email
     ) {}
 
     /** password null: the server generates a temporary one and returns it once. */

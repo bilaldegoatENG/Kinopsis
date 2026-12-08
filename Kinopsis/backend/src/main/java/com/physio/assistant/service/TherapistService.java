@@ -117,8 +117,8 @@ public class TherapistService {
         patient.setFirstName(request.firstName().trim());
         patient.setLastName(request.lastName().trim());
         patient.setUsername(identityService.requireUsername(request.username(), request.firstName(), request.lastName(), null));
-        patient.setPhone(identityService.requirePhone(request.phone(), null));
-        patient.setEmail(identityService.optionalEmail(request.email(), null));
+        patient.setPhone(identityService.optionalPhone(request.phone(), null));
+        patient.setEmail(identityService.requireEmail(request.email(), null));
         patient.setPasswordHash(passwordEncoder.encode(request.temporaryPassword()));
         patient.setMustChangePassword(true);
         patient.setRole(User.Role.PATIENT);
@@ -149,8 +149,8 @@ public class TherapistService {
         java.util.Map<String, String> before = profileSnapshot(patient);
         patient.setFirstName(request.firstName().trim());
         patient.setLastName(request.lastName().trim());
-        patient.setPhone(identityService.requirePhone(request.phone(), patient.getId()));
-        patient.setEmail(identityService.optionalEmail(request.email(), patient.getId()));
+        patient.setPhone(identityService.optionalPhone(request.phone(), patient.getId()));
+        patient.setEmail(identityService.requireEmail(request.email(), patient.getId()));
         patient.setDateOfBirth(request.dateOfBirth());
         patient.setPrimaryCondition(blankToNull(request.primaryCondition()));
         patient.setRehabStatus(User.RehabStatus.valueOf(request.rehabStatus()));

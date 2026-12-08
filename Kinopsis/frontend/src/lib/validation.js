@@ -30,6 +30,18 @@ export function phoneError(raw) {
   return null;
 }
 
+/** Optional phone: empty is fine, otherwise it must look like a number (the server checks it fully). */
+export function optionalPhoneError(raw) {
+  return (raw || "").trim() ? phoneError(raw) : null;
+}
+
+/** Required email: every account needs one for its sign-in details and password reset codes. */
+export function emailError(raw) {
+  const e = (raw || "").trim();
+  if (!e) return "Enter an email address";
+  return EMAIL_RE.test(e) ? null : "Enter a valid email address";
+}
+
 /** Optional email: empty is fine, otherwise it must look like an address. */
 export function optionalEmailError(raw) {
   const e = (raw || "").trim();

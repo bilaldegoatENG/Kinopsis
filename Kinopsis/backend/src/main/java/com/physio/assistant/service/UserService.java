@@ -65,8 +65,8 @@ public class UserService {
             user.setFirstName(req.firstName().trim());
             user.setLastName(req.lastName().trim());
         }
-        user.setPhone(identityService.requirePhone(req.phone(), user.getId()));
-        user.setEmail(identityService.optionalEmail(req.email(), user.getId()));
+        user.setPhone(identityService.optionalPhone(req.phone(), user.getId()));
+        user.setEmail(identityService.requireEmail(req.email(), user.getId()));
         Map<String, Object> after = snapshot(user);
         if (!before.equals(after)) {
             auditService.record(me, "PROFILE_UPDATED", "USER", user.getId(), user.isPatient() ? user : null,

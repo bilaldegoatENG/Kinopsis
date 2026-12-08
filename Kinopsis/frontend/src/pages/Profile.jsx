@@ -4,7 +4,7 @@ import { profileApi } from "../api/services";
 import { useAuth } from "../context/AuthContext";
 import { useApi } from "../lib/useApi";
 import { formatDate } from "../lib/format";
-import { optionalEmailError, passwordError, phoneError } from "../lib/validation";
+import { emailError, optionalPhoneError, passwordError } from "../lib/validation";
 import { ErrorState, Field, SkeletonPage } from "../components/ui";
 import { ThemeSelector } from "../components/ThemeToggle";
 import PasswordInput from "../components/PasswordInput";
@@ -29,9 +29,9 @@ export default function Profile() {
     const fields = {};
     if (canEditName && !form.firstName.trim()) fields.firstName = "First name is required";
     if (canEditName && !form.lastName.trim()) fields.lastName = "Last name is required";
-    const phone = phoneError(form.phone);
+    const phone = optionalPhoneError(form.phone);
     if (phone) fields.phone = phone;
-    const email = optionalEmailError(form.email);
+    const email = emailError(form.email);
     if (email) fields.email = email;
     if (Object.keys(fields).length) return setSaveState({ busy: false, message: null, error: null, fields });
     setSaveState({ busy: true, message: null, error: null, fields: {} });
@@ -94,10 +94,10 @@ export default function Profile() {
           <Field label="Last name" htmlFor="p-last" error={saveState.fields.lastName}>
             <input id="p-last" className="input" value={form.lastName} disabled={!canEditName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
           </Field>
-          <Field label="Phone number" htmlFor="p-phone" error={saveState.fields.phone} help="Used for password reset codes. Include the country code if outside Lebanon, e.g. +44 7700 900123.">
+          <Field label="Phone number (optional)" htmlFor="p-phone" error={saveState.fields.phone} help="Optional. Include the country code if outside Lebanon, e.g. +44 7700 900123.">
             <input id="p-phone" type="tel" autoComplete="tel" className={`input ${saveState.fields.phone ? "invalid" : ""}`} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </Field>
-          <Field label="Email (optional)" htmlFor="p-email" error={saveState.fields.email} help="Optional. Lets you receive reset codes and messages by email.">
+          <Field label="Email" htmlFor="p-email" error={saveState.fields.email} help="Password reset codes are sent here.">
             <input id="p-email" type="email" autoComplete="email" className={`input ${saveState.fields.email ? "invalid" : ""}`} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </Field>
           {saveState.error && <div className="alert error mb-12">{saveState.error}</div>}

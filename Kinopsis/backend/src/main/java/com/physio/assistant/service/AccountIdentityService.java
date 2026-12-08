@@ -75,6 +75,12 @@ public class AccountIdentityService {
 
     // ---------------------------------------------------------------- phone
 
+    /** Phone is optional: null when none was given; otherwise it must be valid and unused. */
+    public String optionalPhone(String raw, Long excludeUserId) {
+        if (raw == null || raw.isBlank()) return null;
+        return requirePhone(raw, excludeUserId);
+    }
+
     /** E.164 form of a required, valid phone number that no other account uses. */
     public String requirePhone(String raw, Long excludeUserId) {
         if (raw == null || raw.isBlank()) throw ApiException.badField("phone", "Phone number is required");
@@ -89,6 +95,12 @@ public class AccountIdentityService {
     }
 
     // ---------------------------------------------------------------- email
+
+    /** Every account has an email address: it receives the sign-in details and password reset codes. */
+    public String requireEmail(String raw, Long excludeUserId) {
+        if (raw == null || raw.isBlank()) throw ApiException.badField("email", "Email address is required");
+        return optionalEmail(raw, excludeUserId);
+    }
 
     /** Normalised email, or null when none was given. If given it must be valid and unused. */
     public String optionalEmail(String raw, Long excludeUserId) {

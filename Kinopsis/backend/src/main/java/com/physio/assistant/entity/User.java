@@ -26,7 +26,7 @@ public class User {
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
-    /** Optional. Unique when present; any number of accounts may have none. */
+    /** Unique. Required for new and edited accounts (sign-in details and reset codes go here); the column allows NULL only for legacy rows. */
     @Column(unique = true, length = 255)
     private String email;
 
@@ -54,7 +54,7 @@ public class User {
     @JoinColumn(name = "therapist_id")
     private User therapist;
 
-    /** E.164 ("+96171123456"), unique. Required for new and edited accounts; older accounts may still lack one. */
+    /** E.164 ("+96171123456"). Optional; unique when present. */
     @Column(length = 30, unique = true)
     private String phone;
 

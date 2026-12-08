@@ -20,15 +20,15 @@ public class UserDtos {
     public record TherapistSummary(Long id, String firstName, String lastName, String email, String phone) {}
 
     /**
-     * Self-service profile update. Patients may change only their phone number and email (their
+     * Self-service profile update. Patients may change only their email (required) and phone number (optional) (their
      * name is part of the clinical record and is maintained by the clinic); staff may also change
      * their name. Usernames are changed by an administrator.
      */
     public record UpdateProfileRequest(
             @Size(max = 100) String firstName,
             @Size(max = 100) String lastName,
-            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
-            @Size(max = 255) String email
+            @Size(max = 30) String phone,
+            @NotBlank(message = "Email address is required") @Size(max = 255) String email
     ) {}
 
     public record ChangePasswordRequest(
@@ -65,8 +65,8 @@ public class UserDtos {
             @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
             @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
             @Size(max = 50) String username,
-            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
-            @Size(max = 255) String email,
+            @Size(max = 30) String phone,
+            @NotBlank(message = "Email address is required") @Size(max = 255) String email,
             @NotBlank(message = "A temporary password is required")
             @Size(min = 8, max = 72, message = "Password must be 8-72 characters")
             @Pattern(regexp = AuthDtos.PASSWORD_RULE, message = AuthDtos.PASSWORD_MESSAGE)
@@ -81,8 +81,8 @@ public class UserDtos {
     public record UpdatePatientRequest(
             @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
             @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
-            @NotBlank(message = "Phone number is required") @Size(max = 30) String phone,
-            @Size(max = 255) String email,
+            @Size(max = 30) String phone,
+            @NotBlank(message = "Email address is required") @Size(max = 255) String email,
             @NotNull(message = "Date of birth is required")
             @Past(message = "Date of birth must be in the past") LocalDate dateOfBirth,
             @Size(max = 255) String primaryCondition,
