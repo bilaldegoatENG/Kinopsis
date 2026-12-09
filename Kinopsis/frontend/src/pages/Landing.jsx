@@ -234,20 +234,23 @@ function CaseloadFrame() {
 }
 
 export default function Landing() {
-  // "How it works" starts folded away; the hero button and the nav link open it.
-  const [howOpen, setHowOpen] = useState(false);
-  const howRef = useRef(null);
+  // Every section below the hero starts folded away; its nav link (or the hero button) opens it.
+  const [open, setOpen] = useState({ how: false, therapists: false, home: false });
+  const refs = { how: useRef(null), therapists: useRef(null), home: useRef(null) };
+  const howOpen = open.how;
 
-  function openHow(e) {
+  function openSection(id, e) {
     e?.preventDefault();
-    setHowOpen(true);
+    setOpen((o) => ({ ...o, [id]: true }));
     // After the panel is in the layout, bring it into view and move focus to its heading.
     requestAnimationFrame(() => {
+      const el = refs[id].current;
       const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      howRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-      howRef.current?.querySelector("h2")?.focus({ preventScroll: true });
+      el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      el?.querySelector("h2")?.focus({ preventScroll: true });
     });
   }
+  const openHow = (e) => openSection("how", e);
 
   useEffect(() => {
     const previous = document.title;
@@ -266,9 +269,9 @@ export default function Landing() {
             <Brand />
           </Link>
           <nav className="lp-links" aria-label="Sections">
-            <a href="#how" onClick={openHow}>How it works</a>
-            <a href="#therapists">For physiotherapists</a>
-            <a href="#home">At home</a>
+            <a href="#how" onClick={openHow} aria-controls="how-panel" aria-expanded={open.how}>How it works</a>
+            <a href="#therapists" onClick={(e) => openSection("therapists", e)} aria-controls="therapists-panel" aria-expanded={open.therapists}>For physiotherapists</a>
+            <a href="#home" onClick={(e) => openSection("home", e)} aria-controls="home-panel" aria-expanded={open.home}>At home</a>
           </nav>
           <div className="lp-actions">
             <ThemeToggle />
@@ -289,7 +292,7 @@ export default function Landing() {
               </p>
               <div className="lp-cta">
                 <button type="button" className="btn lg secondary lp-how-toggle" aria-expanded={howOpen} aria-controls="how-panel"
-                  onClick={() => (howOpen ? setHowOpen(false) : openHow())}>
+                  onClick={() => (howOpen ? setOpen((o) => ({ ...o, how: false })) : openHow())}>
                   {howOpen ? "Hide how it works" : "See how it works"}
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                 </button>
@@ -300,7 +303,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="how" ref={howRef} className={`lp-collapse ${howOpen ? "open" : ""}`} aria-labelledby="how-title">
+        <section id="how" ref={refs.how} className={`lp-collapse ${howOpen ? "open" : ""}`} aria-labelledby="how-title">
           <div id="how-panel" className="lp-collapse-inner" inert={!howOpen}>
           <div className="lp-section">
           <div className="wrap">
@@ -323,11 +326,13 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="therapists" className="lp-section lp-band">
+        <section id="therapists" ref={refs.therapists} className={`lp-collapse ${open.therapists ? "open" : ""}`} aria-labelledby="therapists-title">
+          <div id="therapists-panel" className="lp-collapse-inner" inert={!open.therapists}>
+          <div className="lp-section lp-band">
           <div className="wrap lp-split reverse">
             <CaseloadFrame />
             <div className="lp-copy">
-              <h2>A caseload you can read in a minute</h2>
+              <h2 id="therapists-title" tabIndex={-1}>A caseload you can read in a minute</h2>
               <p className="lead">See who exercised, who is slipping and why, then act from the same screen.</p>
               <ul className="lp-ticks">
                 <li>Prescribe sets, reps and target angles per patient</li>
@@ -337,11 +342,15 @@ export default function Landing() {
               </ul>
             </div>
           </div>
+          </div>
+          </div>
         </section>
 
-        <section id="home" className="lp-section">
+        <section id="home" ref={refs.home} className={`lp-collapse ${open.home ? "open" : ""}`} aria-labelledby="home-title">
+          <div id="home-panel" className="lp-collapse-inner" inert={!open.home}>
+          <div className="lp-section">
           <div className="wrap">
-            <h2>Made for a living room, not a clinic</h2>
+            <h2 id="home-title" tabIndex={-1}>Made for a living room, not a clinic</h2>
             <div className="lp-facts">
               {HOME_FACTS.map((f) => (
                 <div key={f.title} className="lp-card">
@@ -350,6 +359,8 @@ export default function Landing() {
                 </div>
               ))}
             </div>
+          </div>
+          </div>
           </div>
         </section>
 
